@@ -1,5 +1,8 @@
 # InternPulse — AI Off-Campus Internship & Startup Job Agent
 
+🚀 **Live Demo:** [https://internpulse-xi.vercel.app](https://internpulse-xi.vercel.app/)  
+📡 **Live API Docs (FastAPI Swagger):** [https://internpulse-tdqw.onrender.com/docs](https://internpulse-tdqw.onrender.com/docs)
+
 An end-to-end **AI career discovery & personalized job-matching agent** built for students and early-career engineers. InternPulse continuously ingests live tech and internship postings from **34 verified Greenhouse, Lever, and Ashby boards**, serves **two-stage hybrid semantic search + neural reranking + user personalization** over PostgreSQL (`pgvector`), and powers a **stateful native tool-calling agent** with persistent two-tier memory and automated CI evaluations.
 
 ---
