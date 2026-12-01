@@ -163,6 +163,9 @@ export default function App() {
   const [agentBusy, setAgentBusy] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
+  // Mobile/tablet tab switcher (desktop shows both panels side-by-side)
+  const [mobileTab, setMobileTab] = useState<"agent" | "search">("agent");
+
   // Drawers / Upload
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -387,8 +390,28 @@ export default function App() {
         </div>
       )}
 
+      {/* Mobile & Tablet Tab Switcher (hidden on desktop) */}
+      <nav className="mobile-tabs" aria-label="Workspace sections">
+        <button
+          type="button"
+          className={`mobile-tab ${mobileTab === "agent" ? "active" : ""}`}
+          onClick={() => setMobileTab("agent")}
+        >
+          <Sparkles size={15} />
+          <span>AI Agent</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab ${mobileTab === "search" ? "active" : ""}`}
+          onClick={() => setMobileTab("search")}
+        >
+          <Search size={15} />
+          <span>Live Jobs {jobs.length > 0 ? `(${jobs.length})` : ""}</span>
+        </button>
+      </nav>
+
       {/* Main Split Workspace */}
-      <main className="workspace">
+      <main className={`workspace mobile-show-${mobileTab}`}>
         {/* Left: AI Agent Panel */}
         <section className="panel agent-panel">
           <div className="panel-header">
@@ -590,7 +613,10 @@ export default function App() {
                   </button>
                   <button
                     className="btn-mini btn-fit"
-                    onClick={() => sendMessage(`Compare my resume to job #${job.id} (${job.title} at ${job.company}) and tell me my gaps.`)}
+                    onClick={() => {
+                      setMobileTab("agent");
+                      sendMessage(`Compare my resume to job #${job.id} (${job.title} at ${job.company}) and tell me my gaps.`);
+                    }}
                   >
                     <Sparkles size={13} /> Fit Check
                   </button>
