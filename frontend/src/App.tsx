@@ -2,10 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Bookmark,
   Brain,
+  Briefcase,
+  Building2,
   ChevronDown,
   ChevronRight,
   ExternalLink,
   FileText,
+  MapPin,
   Search,
   Send,
   Sparkles,
@@ -534,21 +537,29 @@ export default function App() {
             {jobs.map((job) => (
               <article key={job.id} className="job-card">
                 <div className="job-top">
-                  <div>
-                    <div className="job-meta">
-                      <span className="company">{job.company}</span>
-                      <span className="sep">•</span>
-                      <span>{job.location}</span>
-                      {job.is_remote && <span className="tag tag-green">Remote</span>}
-                      <span className="tag tag-indigo">{job.role_level.replace("_", " ")}</span>
-                      <span className="tag tag-muted">#{job.id}</span>
+                  <div className="job-heading-block">
+                    <div className="job-company-row">
+                      <span className="company-pill">
+                        <Building2 size={12} />
+                        {job.company}
+                      </span>
+                      <span className="tag tag-indigo">
+                        <Briefcase size={10} />
+                        {job.role_level.replace("_", " ")}
+                      </span>
+                      {job.is_remote && <span className="tag tag-sage">Remote</span>}
+                      <span className="job-id-ref">#{job.id}</span>
                     </div>
                     <h3 className="job-title">{job.title}</h3>
+                    <div className="job-location">
+                      <MapPin size={12} />
+                      <span>{job.location}</span>
+                    </div>
                   </div>
 
                   <div className="score-box" title={JSON.stringify(job.score_breakdown, null, 2)}>
-                    <span className="score-val">{job.score.toFixed(3)}</span>
-                    <span className="score-lbl">rank score</span>
+                    <span className="score-val">{Math.min(99, Math.round(job.score * 100))}%</span>
+                    <span className="score-lbl">match</span>
                   </div>
                 </div>
 
@@ -556,7 +567,7 @@ export default function App() {
 
                 {job.skills.length > 0 && (
                   <div className="skills-row">
-                    {job.skills.slice(0, 8).map((s) => (
+                    {job.skills.slice(0, 5).map((s) => (
                       <span key={s} className="skill-chip">
                         {s}
                       </span>
@@ -578,7 +589,7 @@ export default function App() {
                     <ThumbsDown size={13} /> Dismiss
                   </button>
                   <button
-                    className="btn-mini"
+                    className="btn-mini btn-fit"
                     onClick={() => sendMessage(`Compare my resume to job #${job.id} (${job.title} at ${job.company}) and tell me my gaps.`)}
                   >
                     <Sparkles size={13} /> Fit Check
