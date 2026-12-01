@@ -1,0 +1,22 @@
+name: Scheduled Live Jobs Sync
+
+on:
+  schedule:
+    - cron: "0 */6 * * *" # Every 6 hours
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: uv python install 3.12
+      - working-directory: backend
+        run: uv sync
+      - name: Run incremental ATS sync (Greenhouse + Lever + Ashby)
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: uv run python -m app.ingestion.sync --max-per-board 35 --llm-enrich-limit 20

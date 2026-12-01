@@ -1,0 +1,70 @@
+{
+  "scenarios_run": 5,
+  "tool_selection_accuracy": 1.0,
+  "groundedness_rate": 1.0,
+  "memory_persistence_pass": true,
+  "structured_schema_adherence": 1.0,
+  "avg_schema_attempts": 1.0,
+  "details": [
+    {
+      "name": "search_python_internships",
+      "expected_tools": [
+        "search_jobs"
+      ],
+      "called_tools": [
+        "search_jobs"
+      ],
+      "tool_match": true,
+      "hallucinated_job_ids": [],
+      "grounded": true
+    },
+    {
+      "name": "search_remote_ml",
+      "expected_tools": [
+        "search_jobs"
+      ],
+      "called_tools": [
+        "search_jobs"
+      ],
+      "tool_match": true,
+      "hallucinated_job_ids": [],
+      "grounded": true
+    },
+    {
+      "name": "remember_user_preference",
+      "expected_tools": [
+        "remember_preference"
+      ],
+      "called_tools": [
+        "remember_preference"
+      ],
+      "tool_match": true,
+      "hallucinated_job_ids": [],
+      "grounded": true
+    },
+    {
+      "name": "search_frontend_react",
+      "expected_tools": [
+        "search_jobs"
+      ],
+      "called_tools": [
+        "search_jobs"
+      ],
+      "tool_match": true,
+      "hallucinated_job_ids": [],
+      "grounded": true
+    },
+    {
+      "name": "search_data_sql",
+      "expected_tools": [
+        "search_jobs"
+      ],
+      "called_tools": [
+        "search_jobs"
+      ],
+      "tool_match": true,
+      "hallucinated_job_ids": [],
+      "grounded": true
+    }
+  ]
+}

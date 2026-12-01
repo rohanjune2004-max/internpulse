@@ -1,0 +1,38 @@
+{
+  "bm25": {
+    "queries": 20,
+    "hit_rate_at_10": 0.85,
+    "strong_hit_at_3": 0.5,
+    "mrr_at_10": 0.8,
+    "ndcg_at_10": 0.4657,
+    "mean_latency_ms": 1565.2,
+    "p95_latency_ms": 2153.8
+  },
+  "vector": {
+    "queries": 20,
+    "hit_rate_at_10": 1.0,
+    "strong_hit_at_3": 0.75,
+    "mrr_at_10": 1.0,
+    "ndcg_at_10": 0.8641,
+    "mean_latency_ms": 2068.5,
+    "p95_latency_ms": 2362.2
+  },
+  "hybrid": {
+    "queries": 20,
+    "hit_rate_at_10": 1.0,
+    "strong_hit_at_3": 0.8,
+    "mrr_at_10": 0.95,
+    "ndcg_at_10": 0.8039,
+    "mean_latency_ms": 1809.7,
+    "p95_latency_ms": 2635.0
+  },
+  "hybrid_rerank": {
+    "queries": 20,
+    "hit_rate_at_10": 1.0,
+    "strong_hit_at_3": 0.8,
+    "mrr_at_10": 0.9417,
+    "ndcg_at_10": 0.8265,
+    "mean_latency_ms": 2680.0,
+    "p95_latency_ms": 3134.1
+  }
+}
