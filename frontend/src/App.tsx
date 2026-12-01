@@ -2,13 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Bookmark,
   Brain,
+  ChevronDown,
+  ChevronRight,
   ExternalLink,
   FileText,
   Search,
   Send,
   Sparkles,
   ThumbsDown,
-  Wrench,
   X,
   Zap,
 } from "lucide-react";
@@ -40,8 +41,56 @@ const STARTER_PROMPTS = [
   "Compare my uploaded resume to the best AI match",
 ];
 
+const TOOL_LABELS: Record<string, { running: string; done: string }> = {
+  search_jobs: { running: "Searching live jobs…", done: "Searched live jobs" },
+  get_job_details: { running: "Reading full job details…", done: "Checked job details" },
+  save_or_dismiss_job: { running: "Updating saved list…", done: "Updated saved list" },
+  compare_to_resume: { running: "Comparing with your resume…", done: "Compared with resume" },
+  remember_preference: { running: "Saving preference…", done: "Saved preference to memory" },
+};
+
+function ToolSummary({
+  tools,
+}: {
+  tools: Array<{ name: string; args?: Record<string, unknown>; done?: boolean }>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const labelText = tools
+    .map((t) => {
+      const entry = TOOL_LABELS[t.name];
+      if (!entry) return t.name.replace(/_/g, " ");
+      return t.done ? entry.done : entry.running;
+    })
+    .join(" · ");
+
+  return (
+    <div className="tool-summary-wrap">
+      <button
+        type="button"
+        className="tool-summary-btn"
+        onClick={() => setExpanded((v) => !v)}
+      >
+        {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        <span>{labelText}</span>
+      </button>
+      {expanded && (
+        <div className="tool-details">
+          {tools.map((t, idx) => (
+            <div key={idx} className="tool-detail-row">
+              <strong>{t.name}</strong>
+              {t.args && Object.keys(t.args).length > 0 && (
+                <code>{JSON.stringify(t.args)}</code>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function renderFormattedText(text: string): React.ReactNode {
-  const tokenRegex = /(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)]+\)|`[^`]+`|https?:\/\/[^\s)]+)/g;
+  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\(https?:\/\/[^)]+\)|`[^`]+`|https?:\/\/[^\s)]+)/g;
   return text.split("\n").map((line, lineIdx) => {
     const parts = line.split(tokenRegex);
     return (
@@ -49,6 +98,9 @@ function renderFormattedText(text: string): React.ReactNode {
         {parts.map((part, pIdx) => {
           if (part.startsWith("**") && part.endsWith("**")) {
             return <strong key={pIdx}>{part.slice(2, -2)}</strong>;
+          }
+          if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+            return <em key={pIdx}>{part.slice(1, -1)}</em>;
           }
           if (part.startsWith("`") && part.endsWith("`")) {
             return (
@@ -347,20 +399,7 @@ export default function App() {
           <div className="chat-scroll">
             {messages.map((m) => (
               <div key={m.id} className={`msg msg-${m.role}`}>
-                {m.tools && m.tools.length > 0 && (
-                  <div className="tool-trace">
-                    {m.tools.map((t, idx) => (
-                      <div key={idx} className={`tool-chip ${t.done ? "done" : "running"}`}>
-                        <Wrench size={12} />
-                        <span>{t.name}</span>
-                        {t.args && Object.keys(t.args).length > 0 && (() => {
-                          const raw = JSON.stringify(t.args);
-                          return <code>{raw.length > 60 ? raw.slice(0, 60) + "…" : raw}</code>;
-                        })()}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {m.tools && m.tools.length > 0 && <ToolSummary tools={m.tools} />}
                 <div className="msg-body">
                   {m.content
                     ? renderFormattedText(m.content)
