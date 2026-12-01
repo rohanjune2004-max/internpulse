@@ -40,6 +40,45 @@ const STARTER_PROMPTS = [
   "Compare my uploaded resume to the best AI match",
 ];
 
+function renderFormattedText(text: string): React.ReactNode {
+  const tokenRegex = /(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)]+\)|`[^`]+`|https?:\/\/[^\s)]+)/g;
+  return text.split("\n").map((line, lineIdx) => {
+    const parts = line.split(tokenRegex);
+    return (
+      <div key={lineIdx} className={line.trim() === "" ? "md-spacer" : "md-line"}>
+        {parts.map((part, pIdx) => {
+          if (part.startsWith("**") && part.endsWith("**")) {
+            return <strong key={pIdx}>{part.slice(2, -2)}</strong>;
+          }
+          if (part.startsWith("`") && part.endsWith("`")) {
+            return (
+              <code key={pIdx} className="inline-code">
+                {part.slice(1, -1)}
+              </code>
+            );
+          }
+          const linkMatch = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+          if (linkMatch) {
+            return (
+              <a key={pIdx} href={linkMatch[2]} target="_blank" rel="noreferrer" className="chat-link">
+                {linkMatch[1]}
+              </a>
+            );
+          }
+          if (/^https?:\/\/[^\s)]+$/.test(part)) {
+            return (
+              <a key={pIdx} href={part} target="_blank" rel="noreferrer" className="chat-link">
+                {part}
+              </a>
+            );
+          }
+          return <React.Fragment key={pIdx}>{part}</React.Fragment>;
+        })}
+      </div>
+    );
+  });
+}
+
 export default function App() {
   const [userId] = useState<string>(() => getOrCreateGuestUserId());
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -312,7 +351,11 @@ export default function App() {
                   </div>
                 )}
                 <div className="msg-body">
-                  {m.content || (agentBusy && m.role === "assistant" ? "Thinking & calling tools..." : "")}
+                  {m.content
+                    ? renderFormattedText(m.content)
+                    : agentBusy && m.role === "assistant"
+                    ? "Thinking & calling tools..."
+                    : ""}
                 </div>
               </div>
             ))}

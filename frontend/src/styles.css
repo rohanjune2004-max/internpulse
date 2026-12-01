@@ -251,7 +251,32 @@ body {
   padding: 10px 13px;
   font-size: 13.5px;
   line-height: 1.5;
-  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.md-line {
+  min-height: 1.35em;
+}
+
+.md-spacer {
+  height: 8px;
+}
+
+.inline-code {
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 12px;
+}
+
+.chat-link {
+  color: #818cf8;
+  text-decoration: underline;
+}
+
+.chat-link:hover {
+  color: #a5b4fc;
 }
 
 .tool-trace {
