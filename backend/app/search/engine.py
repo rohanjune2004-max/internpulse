@@ -45,7 +45,10 @@ def _build_filter_sql(req: SearchRequest, excluded_companies: list[str], dismiss
     if req.remote_only:
         clauses.append("is_remote = TRUE")
     if req.location:
-        clauses.append("(location ILIKE %s OR is_remote = TRUE)")
+        clauses.append(
+            "(location ILIKE %s OR (is_remote = TRUE AND (location ILIKE '%%global%%' OR location ILIKE '%%anywhere%%' OR location ILIKE '%%worldwide%%' OR location ILIKE %s)))"
+        )
+        params.append(f"%{req.location}%")
         params.append(f"%{req.location}%")
     if excluded_companies:
         clauses.append("NOT (LOWER(company) = ANY(%s))")

@@ -42,6 +42,16 @@ app.add_middleware(
 )
 
 
+@app.get("/")
+async def root():
+    return {
+        "service": "InternPulse API",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/health",
+    }
+
+
 @app.get("/health")
 async def health_check():
     db_status = "not_configured"
@@ -140,6 +150,17 @@ async def record_interaction(req: InteractionRequest):
     await ensure_user(req.user_id)
     async with get_conn() as conn:
         async with conn.cursor() as cur:
+            # Keep save and dismiss mutually exclusive so personalization signals never conflict
+            if req.action == "save":
+                await cur.execute(
+                    "DELETE FROM user_interactions WHERE user_id = %s AND job_id = %s AND action = 'dismiss'",
+                    (req.user_id, req.job_id),
+                )
+            elif req.action == "dismiss":
+                await cur.execute(
+                    "DELETE FROM user_interactions WHERE user_id = %s AND job_id = %s AND action = 'save'",
+                    (req.user_id, req.job_id),
+                )
             await cur.execute(
                 """
                 INSERT INTO user_interactions (user_id, job_id, action)

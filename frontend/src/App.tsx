@@ -125,17 +125,27 @@ export default function App() {
     }
   };
 
-  const runSearch = async (qOverride?: string) => {
-    const q = (qOverride ?? query).trim();
+  const runSearch = async (
+    overrides?: Partial<{
+      q: string;
+      mode: "hybrid_rerank" | "hybrid" | "vector" | "bm25";
+      roleLevel: string;
+      remoteOnly: boolean;
+    }>
+  ) => {
+    const q = (overrides?.q ?? query).trim();
     if (!q) return;
+    const activeMode = overrides?.mode ?? mode;
+    const activeRole = overrides?.roleLevel ?? roleLevel;
+    const activeRemote = overrides?.remoteOnly ?? remoteOnly;
     setSearching(true);
     try {
       const res = await searchJobsApi({
         query: q,
         user_id: userId,
-        role_level: roleLevel === "all" ? undefined : roleLevel,
-        remote_only: remoteOnly,
-        mode,
+        role_level: activeRole === "all" ? undefined : activeRole,
+        remote_only: activeRemote,
+        mode: activeMode,
         limit: 15,
       });
       setJobs(res.results);
@@ -149,7 +159,7 @@ export default function App() {
 
   useEffect(() => {
     refreshSidebar();
-    runSearch("python backend ai software engineer");
+    runSearch({ q: "python backend ai software engineer" });
   }, []);
 
   useEffect(() => {
@@ -343,9 +353,10 @@ export default function App() {
                       <div key={idx} className={`tool-chip ${t.done ? "done" : "running"}`}>
                         <Wrench size={12} />
                         <span>{t.name}</span>
-                        {t.args && Object.keys(t.args).length > 0 && (
-                          <code>{JSON.stringify(t.args).slice(0, 70)}</code>
-                        )}
+                        {t.args && Object.keys(t.args).length > 0 && (() => {
+                          const raw = JSON.stringify(t.args);
+                          return <code>{raw.length > 60 ? raw.slice(0, 60) + "…" : raw}</code>;
+                        })()}
                       </div>
                     ))}
                   </div>
@@ -425,7 +436,11 @@ export default function App() {
             <div className="filter-row">
               <select
                 value={mode}
-                onChange={(e) => setMode(e.target.value as typeof mode)}
+                onChange={(e) => {
+                  const next = e.target.value as typeof mode;
+                  setMode(next);
+                  runSearch({ mode: next });
+                }}
                 title="Retrieval Strategy"
               >
                 <option value="hybrid_rerank">Mode: Hybrid RRF + Rerank</option>
@@ -434,7 +449,14 @@ export default function App() {
                 <option value="bm25">Mode: BM25 Only (Postgres FTS)</option>
               </select>
 
-              <select value={roleLevel} onChange={(e) => setRoleLevel(e.target.value)}>
+              <select
+                value={roleLevel}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setRoleLevel(next);
+                  runSearch({ roleLevel: next });
+                }}
+              >
                 <option value="all">Level: All</option>
                 <option value="internship">Internships</option>
                 <option value="new_grad">New Grad</option>
@@ -446,7 +468,11 @@ export default function App() {
                 <input
                   type="checkbox"
                   checked={remoteOnly}
-                  onChange={(e) => setRemoteOnly(e.target.checked)}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setRemoteOnly(next);
+                    runSearch({ remoteOnly: next });
+                  }}
                 />
                 Remote only
               </label>
@@ -454,6 +480,12 @@ export default function App() {
           </form>
 
           <div className="job-list">
+            {searching && jobs.length === 0 && (
+              <div className="empty-state">
+                Connecting to live jobs index &amp; ranking matches… (first load can take ~20s if the free backend just woke up)
+              </div>
+            )}
+
             {jobs.length === 0 && !searching && (
               <div className="empty-state">
                 No active jobs matched these filters. Try broadening the role level or query.

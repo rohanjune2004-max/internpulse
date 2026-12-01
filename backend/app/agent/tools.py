@@ -200,8 +200,13 @@ async def execute_tool(user_id: str, name: str, args: dict[str, Any]) -> tuple[d
         if action not in ("save", "dismiss"):
             return {"error": "action must be 'save' or 'dismiss'"}, []
         await ensure_user(user_id)
+        opposite = "dismiss" if action == "save" else "save"
         async with get_conn() as conn:
             async with conn.cursor() as cur:
+                await cur.execute(
+                    "DELETE FROM user_interactions WHERE user_id = %s AND job_id = %s AND action = %s",
+                    (user_id, job_id, opposite),
+                )
                 await cur.execute(
                     """
                     INSERT INTO user_interactions (user_id, job_id, action)
