@@ -73,7 +73,13 @@ Each scenario runs with an **isolated fresh `user_id`** (zero cross-test leakage
 | **Deterministic CI Suite (`.github/workflows/evals.yml`)** | **`13/13` passing on every push** *(OR-tsquery, `\b` grader, non-vacuous citation check, SQL filter, mocked-LLM Pydantic retry)* |
 
 ### 4. Warm Production Latency Benchmark (`backend/evals/latency_results.json`)
-*Measured warm against deployed Render US-East API (`https://internpulse-tdqw.onrender.com/api/search`, Weighted Hybrid mode, co-located near Neon `us-east-2`): pending latest push verification.*
+Measured server-side across **50 warm live requests** (after 3 warmup calls) against deployed **Render Virginia (`us-east`) → Neon Ohio (`us-east-2`)** in default **Weighted Hybrid RRF** mode over 988 active jobs:
+
+| Metric | Warm Production Latency |
+| :--- | :---: |
+| **p50 (median)** | **`265.4 ms`** |
+| **p95** | **`292.4 ms`** |
+| **Mean (min – max)** | `263.9 ms` (`228.5 – 305.2 ms`) |
 
 ---
 

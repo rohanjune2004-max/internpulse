@@ -1,0 +1,11 @@
+{
+  "endpoint": "https://internpulse-tdqw.onrender.com/api/search",
+  "region": "Render Virginia (us-east) -> Neon Ohio (us-east-2)",
+  "mode": "hybrid",
+  "warm_requests": 50,
+  "p50_ms": 265.4,
+  "p95_ms": 292.4,
+  "mean_ms": 263.9,
+  "min_ms": 228.5,
+  "max_ms": 305.2
+}
