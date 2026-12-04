@@ -33,6 +33,7 @@ async def embed_texts(
     texts: list[str],
     task_type: str = "RETRIEVAL_DOCUMENT",
     batch_size: int = 25,
+    max_attempts: int = 5,
 ) -> list[list[float]]:
     """
     Generate normalized dense embeddings in batches using Gemini's embedding model.
@@ -47,7 +48,7 @@ async def embed_texts(
 
     for i in range(0, len(texts), batch_size):
         batch = [t[:1500] if t else " " for t in texts[i : i + batch_size]]
-        for attempt in range(5):
+        for attempt in range(max_attempts):
             try:
                 response = await asyncio.to_thread(
                     client.models.embed_content,
@@ -62,7 +63,7 @@ async def embed_texts(
                     all_embeddings.append(list(emb.values))
                 break
             except Exception as exc:
-                if attempt == 4:
+                if attempt == max_attempts - 1:
                     raise
                 msg = str(exc)
                 delay_match = re.search(r"retry in (\d+(?:\.\d+)?)s", msg, re.IGNORECASE)
@@ -79,7 +80,11 @@ async def embed_texts(
 
 
 async def embed_query(text: str) -> list[float]:
-    vectors = await embed_texts([text], task_type="RETRIEVAL_QUERY", batch_size=1)
+    # User-facing path: fail fast so search can fall back to keywords instead of sleeping on retries
+    vectors = await asyncio.wait_for(
+        embed_texts([text], task_type="RETRIEVAL_QUERY", batch_size=1, max_attempts=1),
+        timeout=8.0,
+    )
     return vectors[0]
 
 

@@ -17,8 +17,8 @@ AGENT_TOOL_DECLARATIONS = [
             types.FunctionDeclaration(
                 name="search_jobs",
                 description=(
-                    "Search live, active startup jobs and internships using hybrid semantic + keyword search, "
-                    "neural reranking, and user personalization. Always use this before recommending jobs."
+                    "Search live, active startup jobs and internships using hybrid semantic + keyword search "
+                    "and user personalization. Always use this before recommending jobs."
                 ),
                 parameters=types.Schema(
                     type=types.Type.OBJECT,

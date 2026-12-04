@@ -1,10 +1,13 @@
+import hmac
 import json
+import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
+from app.auth import new_session, require_user
 from app.agent.loop import stream_agent_turn
 from app.agent.memory import ensure_user, load_user_state
 from app.config import get_settings
@@ -15,6 +18,7 @@ from app.resume.parser import parse_and_store_resume
 from app.search.engine import get_job_by_id, search_jobs
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -65,7 +69,8 @@ async def health_check():
                     active_jobs = row[0] if row else 0
             db_status = "connected"
         except Exception as exc:
-            db_status = f"error: {exc}"
+            logger.warning("Health check DB error: %s", exc)
+            db_status = "error"
 
     return {
         "status": "ok",
@@ -125,15 +130,30 @@ async def get_stats():
 
 
 @app.post("/api/sync")
-async def trigger_sync(max_per_board: int = 35, llm_enrich_limit: int = 20):
+async def trigger_sync(
+    max_per_board: int = Query(35, ge=1, le=100),
+    llm_enrich_limit: int = Query(20, ge=0, le=30),
+    x_sync_token: str | None = Header(None),
+):
+    # Disabled unless SYNC_TOKEN is configured (the GitHub Action runs the CLI, not this route)
+    expected = settings.sync_token
+    if not expected or not hmac.compare_digest((x_sync_token or "").encode(), expected.encode()):
+        raise HTTPException(status_code=403, detail="Forbidden")
     return await run_incremental_sync(
         max_jobs_per_board=max_per_board,
         llm_enrich_limit=llm_enrich_limit,
     )
 
 
+@app.post("/api/session")
+async def create_session():
+    return new_session()
+
+
 @app.post("/api/search", response_model=SearchResponse)
-async def api_search_jobs(req: SearchRequest):
+async def api_search_jobs(req: SearchRequest, authorization: str | None = Header(None)):
+    if req.user_id:
+        require_user(req.user_id, authorization)
     return await search_jobs(req)
 
 
@@ -146,7 +166,8 @@ async def api_get_job(job_id: int):
 
 
 @app.post("/api/interactions")
-async def record_interaction(req: InteractionRequest):
+async def record_interaction(req: InteractionRequest, authorization: str | None = Header(None)):
+    require_user(req.user_id, authorization)
     await ensure_user(req.user_id)
     async with get_conn() as conn:
         async with conn.cursor() as cur:
@@ -174,12 +195,16 @@ async def record_interaction(req: InteractionRequest):
 
 
 @app.get("/api/users/{user_id}")
-async def get_user(user_id: str):
+async def get_user(user_id: str, authorization: str | None = Header(None)):
+    require_user(user_id, authorization)
     return await load_user_state(user_id)
 
 
 @app.post("/api/users/{user_id}/resume")
-async def upload_resume(user_id: str, file: UploadFile = File(...)):
+async def upload_resume(
+    user_id: str, file: UploadFile = File(...), authorization: str | None = Header(None)
+):
+    require_user(user_id, authorization)
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Please upload a PDF file.")
     pdf_bytes = await file.read()
@@ -193,7 +218,8 @@ async def upload_resume(user_id: str, file: UploadFile = File(...)):
 
 
 @app.post("/api/agent/chat")
-async def agent_chat(req: ChatRequest):
+async def agent_chat(req: ChatRequest, authorization: str | None = Header(None)):
+    require_user(req.user_id, authorization)
     async def event_stream():
         try:
             async for evt in stream_agent_turn(

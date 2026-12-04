@@ -90,6 +90,7 @@ class SearchResponse(BaseModel):
     latency_ms: float
     total_returned: int
     results: list[JobCard]
+    degraded: bool = False  # query embedding failed, keyword results only
 
 
 class InteractionRequest(BaseModel):

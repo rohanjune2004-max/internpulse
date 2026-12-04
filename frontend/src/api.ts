@@ -72,14 +72,40 @@ export interface UserState {
   }>;
 }
 
-export function getOrCreateGuestUserId(): string {
-  const key = "internpulse_user_id";
-  let uid = localStorage.getItem(key);
-  if (!uid) {
-    uid = "guest-" + Math.random().toString(36).slice(2, 10);
-    localStorage.setItem(key, uid);
+const ID_KEY = "internpulse_user_id";
+const TOKEN_KEY = "internpulse_token";
+let session: { user_id: string; token: string } | null = null;
+
+export async function getSession(): Promise<{ user_id: string; token: string }> {
+  if (session) return session;
+  const user_id = localStorage.getItem(ID_KEY);
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (user_id && token) return (session = { user_id, token });
+  const res = await fetch(`${API_BASE}/api/session`, { method: "POST" });
+  if (!res.ok) throw new Error("Failed to start session");
+  session = (await res.json()) as { user_id: string; token: string };
+  localStorage.setItem(ID_KEY, session.user_id);
+  localStorage.setItem(TOKEN_KEY, session.token);
+  return session;
+}
+
+export function currentUserId(): string {
+  if (!session) throw new Error("Session not started");
+  return session.user_id;
+}
+
+async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const { token } = await getSession();
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(url, { ...init, headers });
+  if (res.status === 401) {
+    // Server secret changed: drop the stale session and start a new one
+    localStorage.removeItem(ID_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+    window.location.reload();
   }
-  return uid;
+  return res;
 }
 
 export async function fetchStats(): Promise<StatsResponse> {
@@ -89,7 +115,7 @@ export async function fetchStats(): Promise<StatsResponse> {
 }
 
 export async function fetchUserState(userId: string): Promise<UserState> {
-  const res = await fetch(`${API_BASE}/api/users/${encodeURIComponent(userId)}`);
+  const res = await authFetch(`${API_BASE}/api/users/${encodeURIComponent(userId)}`);
   if (!res.ok) throw new Error("Failed to load user state");
   return res.json();
 }
@@ -103,7 +129,7 @@ export async function searchJobsApi(params: {
   mode: "hybrid_rerank" | "hybrid" | "vector" | "bm25";
   limit?: number;
 }): Promise<SearchResponse> {
-  const res = await fetch(`${API_BASE}/api/search`, {
+  const res = await authFetch(`${API_BASE}/api/search`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
@@ -117,7 +143,7 @@ export async function recordInteractionApi(
   job_id: number,
   action: "save" | "dismiss" | "view" | "apply"
 ): Promise<void> {
-  await fetch(`${API_BASE}/api/interactions`, {
+  await authFetch(`${API_BASE}/api/interactions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ user_id, job_id, action }),
@@ -127,7 +153,7 @@ export async function recordInteractionApi(
 export async function uploadResumeApi(userId: string, file: File) {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch(`${API_BASE}/api/users/${encodeURIComponent(userId)}/resume`, {
+  const res = await authFetch(`${API_BASE}/api/users/${encodeURIComponent(userId)}/resume`, {
     method: "POST",
     body: form,
   });
@@ -154,7 +180,7 @@ export async function streamAgentChat(
   params: { user_id: string; conversation_id: string | null; message: string },
   onEvent: (evt: AgentStreamEvent) => void
 ): Promise<void> {
-  const res = await fetch(`${API_BASE}/api/agent/chat`, {
+  const res = await authFetch(`${API_BASE}/api/agent/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),

@@ -40,6 +40,27 @@ def build_or_tsquery(query: str) -> str:
     return " | ".join(deduped)
 
 
+# Region/city aliases, matched as whole words against the free-text ATS location
+LOCATION_ALIASES = {
+    "india": r"india|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|gurugram|gurgaon|noida|chennai",
+    "united states": r"united states|usa|us|u\.s|san francisco|new york|seattle|boston|austin|chicago|palo alto|"
+                     r"mountain view|denver|pittsburgh|atlanta|washington",
+    "europe": r"europe|emea|united kingdom|uk|london|dublin|ireland|paris|france|berlin|germany|amsterdam|"
+              r"netherlands|madrid|barcelona|spain|belgrade|serbia|warsaw|poland|stockholm|sweden|lisbon|"
+              r"portugal|zurich|switzerland",
+    "canada": r"canada|toronto|vancouver|montreal|ottawa|waterloo",
+    "bengaluru": r"bengaluru|bangalore",
+    "bangalore": r"bengaluru|bangalore",
+    "gurugram": r"gurugram|gurgaon",
+}
+
+
+def location_pattern(location: str) -> str:
+    """Postgres regex (\\y = word boundary) for a region, city alias or literal location."""
+    key = location.strip().lower()
+    return rf"\y({LOCATION_ALIASES.get(key) or re.escape(key)})\y"
+
+
 def _to_float_list(vec: Any) -> list[float] | None:
     if vec is None:
         return None
@@ -75,10 +96,9 @@ def _build_filter_sql(
         clauses.append("is_remote = TRUE")
     if req.location:
         clauses.append(
-            "(location ILIKE %s OR (is_remote = TRUE AND (location ILIKE '%%global%%' OR location ILIKE '%%anywhere%%' OR location ILIKE '%%worldwide%%' OR location ILIKE %s)))"
+            "(location ~* %s OR (is_remote = TRUE AND (location ILIKE '%%global%%' OR location ILIKE '%%anywhere%%' OR location ILIKE '%%worldwide%%')))"
         )
-        params.append(f"%{req.location}%")
-        params.append(f"%{req.location}%")
+        params.append(location_pattern(req.location))
     if excluded_companies:
         clauses.append("NOT (LOWER(company) = ANY(%s))")
         params.append([c.lower() for c in excluded_companies])
@@ -134,9 +154,15 @@ async def _load_user_personalization(user_id: str | None) -> dict[str, Any]:
                 if action == "save" and emb_list is not None:
                     saved_embs.append(emb_list)
                 elif action == "dismiss":
-                    dismissed_ids.add(job_id)
                     if emb_list is not None:
                         dismissed_embs.append(emb_list)
+
+            # Every dismissal is a hard filter, so it is never limited to recent interactions
+            await cur.execute(
+                "SELECT job_id FROM user_interactions WHERE user_id = %s AND action = 'dismiss'",
+                (user_id,),
+            )
+            dismissed_ids = {r[0] for r in await cur.fetchall()}
 
     return {
         "profile_embedding": profile_emb,
@@ -275,10 +301,19 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
                 )
                 return await cur.fetchall()
 
+    degraded: list[bool] = []
+
     async def _run_vector():
         if req.mode not in ("vector", "hybrid", "hybrid_rerank"):
             return []
-        query_vec = await embed_query(req.query)
+        try:
+            query_vec = await embed_query(req.query)
+        except Exception as exc:
+            if req.mode == "vector":
+                raise
+            logger.warning("Query embedding failed, using keyword search only: %s", exc)
+            degraded.append(True)
+            return []
         async with get_conn() as conn:
             async with conn.cursor() as cur:
                 await cur.execute(
@@ -337,6 +372,8 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
     scored.sort(key=lambda x: x[1], reverse=True)
     top_candidates = scored[:25]
 
+    reranked = False
+
     # Stage 2A: Neural Cross-Encoder Reranking (when mode == 'hybrid_rerank')
     if req.mode == "hybrid_rerank" and top_candidates:
         rerank_docs = [
@@ -353,13 +390,16 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
                 breakdown["rerank"] = round(rscore, 4)
                 new_candidates.append((jid, rscore, breakdown))
             top_candidates = new_candidates
+            reranked = True
 
     # Stage 2B: Personalization (Resume profile similarity + Save/Dismiss feedback)
     final_ranked: list[tuple[int, float, dict[str, float]]] = []
     max_base = max((s for _, s, _ in top_candidates), default=1.0) or 1.0
 
     for jid, base, breakdown in top_candidates:
-        norm_base = base / max_base if req.mode in ("bm25", "hybrid") else base
+        # RRF/BM25 scores are tiny, so normalize them (including when rerank was unavailable)
+        needs_norm = req.mode in ("bm25", "hybrid") or (req.mode == "hybrid_rerank" and not reranked)
+        norm_base = base / max_base if needs_norm else base
         job_emb = row_map[jid]["embedding"]
         personalization = 0.0
 
@@ -419,6 +459,7 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
 
     latency_ms = round((time.perf_counter() - t0) * 1000, 1)
     return SearchResponse(
+        degraded=bool(degraded),
         query=req.query,
         mode=req.mode,
         latency_ms=latency_ms,

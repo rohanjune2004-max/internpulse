@@ -27,9 +27,13 @@ async def ensure_conversation(conversation_id: str, user_id: str) -> None:
                 INSERT INTO conversations (conversation_id, user_id)
                 VALUES (%s, %s)
                 ON CONFLICT (conversation_id) DO UPDATE SET updated_at = NOW()
+                WHERE conversations.user_id = EXCLUDED.user_id
+                RETURNING conversation_id
                 """,
                 (conversation_id, user_id),
             )
+            if await cur.fetchone() is None:
+                raise PermissionError("Conversation belongs to another user")
         await conn.commit()
 
 
