@@ -5,8 +5,11 @@ WORKDIR /app
 # Install uv for fast, reproducible dependency installs
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
-COPY pyproject.toml ./
-RUN uv pip install --system --no-cache .
+# Install the exact versions pinned in uv.lock, so a rebuild never pulls
+# untested releases (opentelemetry-api 1.46.0 broke every FastAPI route).
+COPY pyproject.toml uv.lock ./
+RUN uv export --frozen --no-dev --no-emit-project --no-hashes -o requirements.txt \
+    && uv pip install --system --no-cache -r requirements.txt
 
 COPY app ./app
 COPY evals ./evals
