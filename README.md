@@ -6,8 +6,8 @@
 <p align="center"><b>AI agent for off-campus internships &amp; startup jobs</b></p>
 
 <p align="center">
-  <a href="https://internpulse-xi.vercel.app/"><img src="https://img.shields.io/badge/Live_demo-internpulse--xi.vercel.app-16263f?style=for-the-badge" alt="Live demo"/></a>
-  <a href="https://internpulse-tdqw.onrender.com/docs"><img src="https://img.shields.io/badge/API_docs-Swagger-e0a100?style=for-the-badge" alt="API docs"/></a>
+  <a href="https://internpulse-xi.vercel.app/"><img src="https://img.shields.io/badge/Live_demo-internpulse--xi.vercel.app-14264a?style=for-the-badge" alt="Live demo"/></a>
+  <a href="https://internpulse-tdqw.onrender.com/docs"><img src="https://img.shields.io/badge/API_docs-Swagger-9c1c60?style=for-the-badge" alt="API docs"/></a>
 </p>
 <p align="center">
   <a href="https://github.com/rohanjune2004-max/internpulse/actions/workflows/evals.yml"><img src="https://github.com/rohanjune2004-max/internpulse/actions/workflows/evals.yml/badge.svg" alt="CI evals"/></a>
@@ -35,15 +35,17 @@ An end-to-end **AI career discovery & personalized job-matching agent** built fo
 ## The Interface
 
 <p align="center">
-  <img src="docs/assets/screenshot.png" width="100%" alt="InternPulse redesign: career assistant on the left, ranked open roles with why-it-matches reasons on the right"/>
+  <img src="docs/assets/screenshot.png" width="100%" alt="InternPulse: navy header with live job counts, a career assistant with a three-step guide on the left, and open roles with company monograms, level tags and highlighted why-it-matches reasons on the right"/>
 </p>
 
-The UI is built to read like a job board, not a dashboard:
+One rule drives the colours: **navy for structure, light yellow for what matters, grey for the page, and magenta only for job level and saved state.**
 
-* **Ink navy with one marigold accent.** Marigold only marks things that matter: the logo's pulse, assistant replies, saved items, the Remote tag and keyboard focus.
-* **Listings divided by rules, not boxed in cards.** Each role shows its rank, company, location, level, a one-line "Why it matches", top skills, and plain-text actions (**Save**, **Not for me**, **Check my fit**) next to a single **Apply** button.
-* **Plain language.** "Career assistant", "Open roles" and "Saved and notes" replace the technical labels, and the assistant reminds people to check each posting before applying.
-* **Live counts in the header** ("986 open jobs, including 164 internships at 34 companies") and the search time beside the results.
+| Area | What you see |
+| :--- | :--- |
+| **Header** | The yellow briefcase-and-pulse logo, the tagline *Find your first role*, and live counts (open jobs, internships, companies) pulled from `/api/stats` |
+| **Career assistant** | A three-step starter guide (*Search openings*, *Check your fit*, *Remember preferences*) that disappears once you start chatting, plus one-tap example prompts |
+| **Open roles** | Each listing shows a company monogram, a location pin, a magenta level tag and a yellow Remote tag. The grounded *Why it matches* line is highlighted in yellow, and every listing has **Save**, **Not for me**, **Check my fit** and **Apply ↗** |
+| **Details** | Small inline SVG icons (no icon library), Archivo headings, Source Sans 3 body text and Source Serif 4 italics for the match reasons, plus the search time beside the results |
 
 ---
 
@@ -60,7 +62,7 @@ The UI is built to read like a job board, not a dashboard:
 
 | Layer | Technology |
 | :--- | :--- |
-| Frontend | React 18, TypeScript, Vite, react-markdown; Archivo + Source Sans 3 type (deployed on Vercel) |
+| Frontend | React 18, TypeScript, Vite, react-markdown, inline SVG icons; Archivo, Source Sans 3 and Source Serif 4 type (deployed on Vercel) |
 | Backend | Python 3.12, FastAPI, Pydantic, psycopg 3 async pool (deployed on Render via Docker) |
 | Database | PostgreSQL + `pgvector` (HNSW index) on Neon |
 | AI | Google Gemini (`google-genai`) for chat, tool calling and 768-dim embeddings; Cohere Rerank v3.5 (optional) |
