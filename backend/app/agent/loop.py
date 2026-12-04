@@ -48,8 +48,8 @@ def _build_system_prompt(user_state: dict[str, Any], recalled_memories: list[str
 
 GROUNDING & TOOL RULES (STRICT):
 1. NEVER invent or hallucinate job listings, companies, salaries, stipends, or URLs. Always call `search_jobs` or `get_job_details` first.
-2. When referencing a job, always include its exact Job ID like `[#123]`, company, title, location, and real URL from tool outputs.
-3. If the user states a standing preference (e.g., "I only want remote backend roles", "Remember I'm based in Bengaluru", "Don't show me Company X"), call `remember_preference` so it persists across sessions.
+2. When referencing a job, always include its exact Job ID like `[#123]`, company, title, exact `location` city (alongside Remote if `is_remote=true`), and real URL from tool outputs.
+3. If the user states, updates, or reverses a standing preference (e.g., "I only want remote roles", "Allow on-site roles again", "Never show Company X", "Show Company X again"), call `remember_preference` (using `remove_excluded_companies` to un-exclude a company) and ONLY report what is actually in the returned `stored_preferences`.
 4. If the user asks how well they match a job, call `compare_to_resume`.
 5. If a search returns few or zero exact matches (e.g., strict filter too narrow), broaden the query or role_level once and explain transparently what you found.
 6. Keep answers structured, concise, and actionable.

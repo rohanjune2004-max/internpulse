@@ -85,7 +85,15 @@ async def load_user_state(user_id: str) -> dict[str, Any]:
     }
 
 
-async def update_user_preferences(user_id: str, updates: dict[str, Any]) -> dict[str, Any]:
+async def update_user_preferences(
+    user_id: str,
+    updates: dict[str, Any],
+    removals: dict[str, list[str]] | None = None,
+) -> dict[str, Any]:
+    """
+    Persist structured preference additions, boolean overrides (e.g. remote_only=False),
+    and case-insensitive list removals (e.g. removing a company from excluded_companies).
+    """
     await ensure_user(user_id)
     async with get_conn() as conn:
         async with conn.cursor() as cur:
@@ -99,11 +107,26 @@ async def update_user_preferences(user_id: str, updates: dict[str, Any]) -> dict
             for k, v in updates.items():
                 if v is None:
                     continue
-                if isinstance(v, list) and isinstance(current.get(k), list):
-                    merged = list(dict.fromkeys([*current[k], *v]))
+                if isinstance(v, list):
+                    existing_list = current.get(k) if isinstance(current.get(k), list) else []
+                    existing_lower = {str(x).lower() for x in existing_list}
+                    merged = list(existing_list)
+                    for item in v:
+                        if str(item).lower() not in existing_lower:
+                            merged.append(item)
+                            existing_lower.add(str(item).lower())
                     current[k] = merged
                 else:
                     current[k] = v
+
+            if removals:
+                for k, to_remove in removals.items():
+                    if not to_remove or not isinstance(current.get(k), list):
+                        continue
+                    remove_set = {str(x).strip().lower() for x in to_remove if str(x).strip()}
+                    current[k] = [
+                        item for item in current[k] if str(item).strip().lower() not in remove_set
+                    ]
 
             await cur.execute(
                 "UPDATE users SET preferences_json = %s::jsonb, updated_at = NOW() WHERE user_id = %s",

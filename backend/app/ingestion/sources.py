@@ -126,30 +126,61 @@ def is_tech_or_intern_role(title: str) -> bool:
     return any(kw in t for kw in TECH_ROLE_KEYWORDS)
 
 
+INTERN_TITLE_RE = re.compile(
+    r"\b(intern|interns|internship|co-op|coop|apprentice|summer\s+202\d|winter\s+202\d)\b",
+    re.IGNORECASE,
+)
+NEW_GRAD_TITLE_RE = re.compile(
+    r"\b(new\s+grad|university\s+grad|campus|early\s+career|entry\s+level|fresher|graduate\s+engineer)\b",
+    re.IGNORECASE,
+)
+JUNIOR_TITLE_RE = re.compile(
+    r"\b(junior|associate\s+engineer|sde\s*[- ]?(1|i)\b|swe\s*[- ]?(1|i)\b|l3|ic1)\b",
+    re.IGNORECASE,
+)
+SENIOR_TITLE_RE = re.compile(
+    r"\b(senior|sr\.?|staff\+?|principal|lead|manager|director|head\s+of|vp|architect|distinguished)\b",
+    re.IGNORECASE,
+)
+
+
 def classify_role_level(title: str, description: str = "") -> str:
-    t = title.lower()
-    if any(k in t for k in ("intern", "internship", "co-op", "coop", "summer 202", "winter 202", "apprentice")):
+    """
+    Strict word-boundary classifier so words like 'Internal' never match 'intern'.
+    Checks explicit seniority before falling back to description hints.
+    """
+    if INTERN_TITLE_RE.search(title):
         return "internship"
-    if any(k in t for k in ("new grad", "university grad", "campus", "graduate", "early career", "entry level", "fresher")):
+    if NEW_GRAD_TITLE_RE.search(title):
         return "new_grad"
-    if any(k in t for k in ("junior", "associate", "sde 1", "sde-1", "sde i", "swe i", "l3", "ic1")):
-        return "junior"
-    if any(k in t for k in ("senior", "staff", "principal", "lead", "manager", "director", "head of", "vp ", "architect")):
+    if SENIOR_TITLE_RE.search(title):
         return "mid_senior"
-    # Fallback check in first 600 chars of description
-    snippet = description[:600].lower()
-    if "internship" in snippet or "currently pursuing" in snippet:
+    if JUNIOR_TITLE_RE.search(title):
+        return "junior"
+
+    snippet = description[:600]
+    if re.search(r"\b(internship|currently pursuing a (bs|ba|ms|phd|bachelor|degree))\b", snippet, re.IGNORECASE):
         return "internship"
-    if "0-1 year" in snippet or "0-2 year" in snippet or "new graduate" in snippet:
+    if re.search(r"\b(0-1\s+year|0-2\s+year|new\s+graduate)\b", snippet, re.IGNORECASE):
         return "new_grad"
     return "unknown"
 
 
 def detect_remote(location: str, title: str, is_remote_flag: bool = False) -> bool:
-    if is_remote_flag:
-        return True
+    """
+    Detect truly remote roles without mis-tagging HQ/in-office postings
+    (e.g., Ashby HQ roles like 'New York, NY (HQ)' that carry noisy flags).
+    """
     combined = f"{location} {title}".lower()
-    return any(k in combined for k in ("remote", "anywhere", "distributed", "work from home", "wfh"))
+    explicit_remote = any(
+        k in combined for k in ("remote", "anywhere", "distributed", "work from home", "wfh")
+    )
+    if explicit_remote:
+        return True
+    explicit_onsite = any(k in location.lower() for k in ("(hq)", "on-site", "onsite", "in-office", "in person"))
+    if explicit_onsite:
+        return False
+    return bool(is_remote_flag)
 
 
 async def fetch_greenhouse_board(

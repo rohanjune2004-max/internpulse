@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
 import {
   Bookmark,
   Brain,
@@ -92,46 +93,25 @@ function ToolSummary({
   );
 }
 
-function renderFormattedText(text: string): React.ReactNode {
-  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*\n]+\*|\[[^\]]+\]\(https?:\/\/[^)]+\)|`[^`]+`|https?:\/\/[^\s)]+)/g;
-  return text.split("\n").map((line, lineIdx) => {
-    const parts = line.split(tokenRegex);
-    return (
-      <div key={lineIdx} className={line.trim() === "" ? "md-spacer" : "md-line"}>
-        {parts.map((part, pIdx) => {
-          if (part.startsWith("**") && part.endsWith("**")) {
-            return <strong key={pIdx}>{part.slice(2, -2)}</strong>;
-          }
-          if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-            return <em key={pIdx}>{part.slice(1, -1)}</em>;
-          }
-          if (part.startsWith("`") && part.endsWith("`")) {
-            return (
-              <code key={pIdx} className="inline-code">
-                {part.slice(1, -1)}
-              </code>
-            );
-          }
-          const linkMatch = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
-          if (linkMatch) {
-            return (
-              <a key={pIdx} href={linkMatch[2]} target="_blank" rel="noreferrer" className="chat-link">
-                {linkMatch[1]}
-              </a>
-            );
-          }
-          if (/^https?:\/\/[^\s)]+$/.test(part)) {
-            return (
-              <a key={pIdx} href={part} target="_blank" rel="noreferrer" className="chat-link">
-                {part}
-              </a>
-            );
-          }
-          return <React.Fragment key={pIdx}>{part}</React.Fragment>;
-        })}
-      </div>
-    );
-  });
+function formatRoleLevel(level: string): string | null {
+  switch (level) {
+    case "internship":
+      return "Internship";
+    case "new_grad":
+      return "New Grad";
+    case "junior":
+      return "Junior";
+    case "mid_senior":
+      return "Mid / Senior";
+    default:
+      return null;
+  }
+}
+
+function getMatchTier(index: number): { label: string; tierClass: string } {
+  if (index < 3) return { label: "Top Match", tierClass: "tier-top" };
+  if (index < 8) return { label: "Strong Match", tierClass: "tier-strong" };
+  return { label: "Good Match", tierClass: "tier-good" };
 }
 
 export default function App() {
@@ -140,10 +120,11 @@ export default function App() {
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [userState, setUserState] = useState<UserState | null>(null);
 
-  // Search panel state
+  // Search panel state (defaults to Internships to match InternPulse's focus)
   const [query, setQuery] = useState("python backend ai internship");
   const [mode, setMode] = useState<"hybrid_rerank" | "hybrid" | "vector" | "bm25">("hybrid");
-  const [roleLevel, setRoleLevel] = useState<string>("all");
+  const [roleLevel, setRoleLevel] = useState<string>("internship");
+  const [locationFilter, setLocationFilter] = useState<string>("all");
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [jobs, setJobs] = useState<JobCard[]>([]);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
@@ -172,14 +153,18 @@ export default function App() {
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const refreshSidebar = async () => {
+  const refreshSidebar = async (syncPreferencesToSearch = false): Promise<UserState | null> => {
     try {
       const [s, u] = await Promise.all([fetchStats(), fetchUserState(userId)]);
       setStats(s);
       setUserState(u);
       setSavedIds(new Set(u.saved_jobs.map((j) => j.id)));
+      if (syncPreferencesToSearch && typeof u.preferences?.remote_only === "boolean") {
+        setRemoteOnly(u.preferences.remote_only);
+      }
+      return u;
     } catch {
-      // Backend may still be booting
+      return null;
     }
   };
 
@@ -188,6 +173,7 @@ export default function App() {
       q: string;
       mode: "hybrid_rerank" | "hybrid" | "vector" | "bm25";
       roleLevel: string;
+      locationFilter: string;
       remoteOnly: boolean;
     }>
   ) => {
@@ -195,6 +181,7 @@ export default function App() {
     if (!q) return;
     const activeMode = overrides?.mode ?? mode;
     const activeRole = overrides?.roleLevel ?? roleLevel;
+    const activeLocation = overrides?.locationFilter ?? locationFilter;
     const activeRemote = overrides?.remoteOnly ?? remoteOnly;
     setSearching(true);
     try {
@@ -202,6 +189,7 @@ export default function App() {
         query: q,
         user_id: userId,
         role_level: activeRole === "all" ? undefined : activeRole,
+        location: activeLocation === "all" ? undefined : activeLocation,
         remote_only: activeRemote,
         mode: activeMode,
         limit: 15,
@@ -216,8 +204,15 @@ export default function App() {
   };
 
   useEffect(() => {
-    refreshSidebar();
-    runSearch({ q: "python backend ai software engineer" });
+    (async () => {
+      const u = await refreshSidebar(true);
+      const savedRemote = Boolean(u?.preferences?.remote_only);
+      await runSearch({
+        q: "python backend ai internship",
+        roleLevel: "internship",
+        remoteOnly: savedRemote,
+      });
+    })();
   }, []);
 
   useEffect(() => {
@@ -239,12 +234,16 @@ export default function App() {
     setAgentBusy(true);
 
     try {
+      let prefUpdated = false;
       await streamAgentChat(
         { user_id: userId, conversation_id: conversationId, message: text },
         (evt: AgentStreamEvent) => {
           if (evt.type === "meta" && evt.conversation_id) {
             setConversationId(evt.conversation_id);
           } else if (evt.type === "tool_call" && evt.name) {
+            if (evt.name === "remember_preference") {
+              prefUpdated = true;
+            }
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
@@ -285,7 +284,11 @@ export default function App() {
           }
         }
       );
-      await refreshSidebar();
+      const updatedUser = await refreshSidebar(prefUpdated);
+      if (prefUpdated && updatedUser) {
+        const nextRemote = Boolean(updatedUser.preferences?.remote_only);
+        await runSearch({ remoteOnly: nextRemote });
+      }
     } catch (err) {
       setMessages((prev) =>
         prev.map((m) =>
@@ -427,11 +430,22 @@ export default function App() {
               <div key={m.id} className={`msg msg-${m.role}`}>
                 {m.tools && m.tools.length > 0 && <ToolSummary tools={m.tools} />}
                 <div className="msg-body">
-                  {m.content
-                    ? renderFormattedText(m.content)
-                    : agentBusy && m.role === "assistant"
-                    ? "Thinking & calling tools..."
-                    : ""}
+                  {m.content ? (
+                    <ReactMarkdown
+                      components={{
+                        a: ({ ...props }) => (
+                          <a {...props} target="_blank" rel="noreferrer" className="chat-link" />
+                        ),
+                        code: ({ children }) => <code className="inline-code">{children}</code>,
+                      }}
+                    >
+                      {m.content}
+                    </ReactMarkdown>
+                  ) : agentBusy && m.role === "assistant" ? (
+                    "Thinking & calling tools..."
+                  ) : (
+                    ""
+                  )}
                 </div>
               </div>
             ))}
@@ -529,6 +543,22 @@ export default function App() {
                 <option value="mid_senior">Mid / Senior</option>
               </select>
 
+              <select
+                value={locationFilter}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setLocationFilter(next);
+                  runSearch({ locationFilter: next });
+                }}
+                title="Filter by location"
+              >
+                <option value="all">Location: Any</option>
+                <option value="India">India</option>
+                <option value="United States">United States</option>
+                <option value="Europe">Europe</option>
+                <option value="Canada">Canada</option>
+              </select>
+
               <label className="checkbox-pill">
                 <input
                   type="checkbox"
@@ -557,7 +587,10 @@ export default function App() {
               </div>
             )}
 
-            {jobs.map((job) => (
+            {jobs.map((job, idx) => {
+              const roleLabel = formatRoleLevel(job.role_level);
+              const tier = getMatchTier(idx);
+              return (
               <article key={job.id} className="job-card">
                 <div className="job-top">
                   <div className="job-heading-block">
@@ -566,10 +599,12 @@ export default function App() {
                         <Building2 size={12} />
                         {job.company}
                       </span>
-                      <span className="tag tag-indigo">
-                        <Briefcase size={10} />
-                        {job.role_level.replace("_", " ")}
-                      </span>
+                      {roleLabel && (
+                        <span className="tag tag-indigo">
+                          <Briefcase size={10} />
+                          {roleLabel}
+                        </span>
+                      )}
                       {job.is_remote && <span className="tag tag-sage">Remote</span>}
                       <span className="job-id-ref">#{job.id}</span>
                     </div>
@@ -580,9 +615,9 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="score-box" title={JSON.stringify(job.score_breakdown, null, 2)}>
-                    <span className="score-val">{Math.min(99, Math.round(job.score * 100))}%</span>
-                    <span className="score-lbl">match</span>
+                  <div className={`score-box ${tier.tierClass}`} title={`Rank #${idx + 1} · ${JSON.stringify(job.score_breakdown)}`}>
+                    <span className="score-val">#{idx + 1}</span>
+                    <span className="score-lbl">{tier.label}</span>
                   </div>
                 </div>
 
@@ -625,6 +660,18 @@ export default function App() {
                     className="btn-mini btn-fit"
                     onClick={() => {
                       setMobileTab("agent");
+                      if (!userState?.profile?.skills?.length) {
+                        setMessages((prev) => [
+                          ...prev,
+                          {
+                            id: "fit-no-resume-" + Date.now(),
+                            role: "assistant",
+                            content: `Please upload your PDF resume first using **Upload Resume PDF** at the top, and I'll compare your exact skills & gaps against **${job.title}** at **${job.company}** (\`#${job.id}\`)!`,
+                          },
+                        ]);
+                        fileInputRef.current?.click();
+                        return;
+                      }
                       sendMessage(`Compare my resume to job #${job.id} (${job.title} at ${job.company}) and tell me my gaps.`);
                     }}
                   >
@@ -640,7 +687,8 @@ export default function App() {
                   </a>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         </section>
       </main>

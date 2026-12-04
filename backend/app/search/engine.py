@@ -60,7 +60,10 @@ def _cosine_sim(a: list[float], b: list[float]) -> float:
 
 
 def _build_filter_sql(
-    req: SearchRequest, excluded_companies: list[str], dismissed_ids: set[int]
+    req: SearchRequest,
+    excluded_companies: list[str],
+    dismissed_ids: set[int],
+    effective_remote_only: bool = False,
 ) -> tuple[str, list[Any]]:
     clauses = ["is_active = TRUE"]
     params: list[Any] = []
@@ -68,7 +71,7 @@ def _build_filter_sql(
     if req.role_level and req.role_level != "all":
         clauses.append("role_level = %s")
         params.append(req.role_level)
-    if req.remote_only:
+    if effective_remote_only:
         clauses.append("is_remote = TRUE")
     if req.location:
         clauses.append(
@@ -92,6 +95,7 @@ async def _load_user_personalization(user_id: str | None) -> dict[str, Any]:
             "profile_embedding": None,
             "profile_skills": [],
             "excluded_companies": [],
+            "saved_remote_only": False,
             "saved_embeddings": [],
             "dismissed_ids": set(),
             "dismissed_embeddings": [],
@@ -108,6 +112,7 @@ async def _load_user_personalization(user_id: str | None) -> dict[str, Any]:
             profile_json = (urow[1] or {}) if urow else {}
             prefs = (urow[2] or {}) if urow else {}
             excluded_companies = prefs.get("excluded_companies") or []
+            saved_remote_only = bool(prefs.get("remote_only", False))
             profile_skills = profile_json.get("skills") or []
 
             await cur.execute(
@@ -137,6 +142,7 @@ async def _load_user_personalization(user_id: str | None) -> dict[str, Any]:
         "profile_embedding": profile_emb,
         "profile_skills": profile_skills,
         "excluded_companies": excluded_companies,
+        "saved_remote_only": saved_remote_only,
         "saved_embeddings": saved_embs[:10],
         "dismissed_ids": dismissed_ids,
         "dismissed_embeddings": dismissed_embs[:10],
@@ -225,10 +231,14 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
     """
     t0 = time.perf_counter()
     user_ctx = await _load_user_personalization(req.user_id)
+    effective_remote_only = (
+        req.remote_only if req.remote_only is not None else user_ctx["saved_remote_only"]
+    )
     where_sql, filter_params = _build_filter_sql(
         req,
         excluded_companies=user_ctx["excluded_companies"],
         dismissed_ids=user_ctx["dismissed_ids"],
+        effective_remote_only=effective_remote_only,
     )
 
     candidate_pool = max(40, req.limit * 3)
@@ -397,7 +407,7 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
                 job_data=row_map[jid],
                 breakdown=breakdown,
                 profile_skills=user_ctx["profile_skills"],
-                remote_requested=req.remote_only,
+                remote_requested=effective_remote_only,
             ),
             score=round(score, 4),
             score_breakdown=breakdown,

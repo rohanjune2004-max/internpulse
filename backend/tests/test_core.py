@@ -37,12 +37,21 @@ def test_classify_role_level():
     assert classify_role_level("New Grad Backend Engineer") == "new_grad"
     assert classify_role_level("Junior ML Engineer") == "junior"
     assert classify_role_level("Staff Infrastructure Engineer") == "mid_senior"
+    # Regression tests: 'Internal', 'International', 'Internet' must NEVER match 'intern'
+    assert classify_role_level("Staff+ Software Engineer, Internal Tooling Platform") == "mid_senior"
+    assert classify_role_level("Staff Product Manager - Internal AI") == "mid_senior"
+    assert classify_role_level("AI Engineer, Internal Tools") == "unknown"
+    assert classify_role_level("Engineering Manager, Agentic Internet") == "mid_senior"
+    assert classify_role_level("US Policy and International Engagement Lead") == "mid_senior"
 
 
 def test_detect_remote():
     assert detect_remote("Remote - India", "Backend Intern") is True
     assert detect_remote("Bengaluru, India", "Software Engineer (WFH)") is True
     assert detect_remote("Bengaluru, India", "Software Engineer") is False
+    # Regression test: explicit HQ locations must NOT be tagged remote even if ATS flag is noisy
+    assert detect_remote("New York, NY (HQ)", "Software Engineering Intern", is_remote_flag=True) is False
+    assert detect_remote("San Francisco, CA (On-site)", "Backend Engineer", is_remote_flag=True) is False
 
 
 def test_pydantic_structured_schemas():
@@ -114,9 +123,12 @@ def test_citation_validity_catches_hallucination_when_valid_ids_empty():
 
 def test_sql_filter_enforces_company_exclusions_and_dismissals():
     req = SearchRequest(query="software engineer", location="India", role_level="internship")
-    where_sql, params = _build_filter_sql(req, excluded_companies=["Stripe"], dismissed_ids={42})
+    where_sql, params = _build_filter_sql(
+        req, excluded_companies=["Stripe"], dismissed_ids={42}, effective_remote_only=True
+    )
     assert "NOT (LOWER(company) = ANY(%s))" in where_sql
     assert "NOT (id = ANY(%s))" in where_sql
+    assert "is_remote = TRUE" in where_sql
     assert ["stripe"] in params
     assert [42] in params
 

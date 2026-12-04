@@ -126,7 +126,17 @@ AGENT_TOOL_DECLARATIONS = [
                         "excluded_companies": types.Schema(
                             type=types.Type.ARRAY,
                             items=types.Schema(type=types.Type.STRING),
-                            description="Optional list of companies to hide from search results.",
+                            description="Optional list of companies to hide/exclude from search results.",
+                        ),
+                        "remove_excluded_companies": types.Schema(
+                            type=types.Type.ARRAY,
+                            items=types.Schema(type=types.Type.STRING),
+                            description="Optional list of previously excluded companies to re-include (remove from excluded_companies).",
+                        ),
+                        "remove_preferred_locations": types.Schema(
+                            type=types.Type.ARRAY,
+                            items=types.Schema(type=types.Type.STRING),
+                            description="Optional list of locations to remove from preferred_locations.",
                         ),
                     },
                     required=["fact"],
@@ -144,12 +154,13 @@ async def execute_tool(user_id: str, name: str, args: dict[str, Any]) -> tuple[d
     args = args or {}
 
     if name == "search_jobs":
+        remote_arg = args.get("remote_only")
         req = SearchRequest(
             query=str(args.get("query", "")).strip() or "software engineer internship",
             user_id=user_id,
             role_level=args.get("role_level"),
             location=args.get("location"),
-            remote_only=bool(args.get("remote_only", False)),
+            remote_only=bool(remote_arg) if remote_arg is not None else None,
             limit=min(max(int(args.get("limit", 8)), 1), 15),
             mode="hybrid",
         )
@@ -259,9 +270,17 @@ async def execute_tool(user_id: str, name: str, args: dict[str, Any]) -> tuple[d
             "remote_only": args.get("remote_only"),
             "excluded_companies": args.get("excluded_companies"),
         }
-        updated_prefs = await update_user_preferences(user_id, updates)
+        removals = {
+            "excluded_companies": args.get("remove_excluded_companies") or [],
+            "preferred_locations": args.get("remove_preferred_locations") or [],
+        }
+        updated_prefs = await update_user_preferences(user_id, updates, removals=removals)
         if fact:
             await save_episodic_memory(user_id, fact)
-        return {"status": "saved", "fact": fact, "preferences": updated_prefs}, []
+        return {
+            "status": "saved",
+            "fact": fact,
+            "stored_preferences": updated_prefs,
+        }, []
 
     return {"error": f"Unknown tool: {name}"}, []

@@ -79,7 +79,7 @@ class SearchRequest(BaseModel):
     user_id: str | None = None
     role_level: str | None = None
     location: str | None = None
-    remote_only: bool = False
+    remote_only: bool | None = None
     limit: int = Field(default=15, ge=1, le=50)
     mode: Literal["hybrid_rerank", "hybrid", "vector", "bm25"] = "hybrid_rerank"
 

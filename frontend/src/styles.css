@@ -457,6 +457,24 @@ body {
   word-break: break-word;
 }
 
+.msg-body p {
+  margin: 0 0 8px;
+}
+
+.msg-body p:last-child {
+  margin-bottom: 0;
+}
+
+.msg-body ul,
+.msg-body ol {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.msg-body li {
+  margin-bottom: 4px;
+}
+
 .msg-body strong {
   color: var(--ink-primary);
   font-weight: 700;
@@ -464,14 +482,6 @@ body {
 
 .msg-user .msg-body strong {
   color: #ffffff;
-}
-
-.md-line {
-  min-height: 1.35em;
-}
-
-.md-spacer {
-  height: 8px;
 }
 
 .inline-code {
@@ -750,7 +760,7 @@ body {
   color: var(--ink-secondary);
 }
 
-/* Match Badge */
+/* Match Tier Badge */
 .score-box {
   background: var(--pastel-light);
   border: 1px solid var(--pastel-light-border);
@@ -758,7 +768,30 @@ body {
   padding: 6px 10px;
   text-align: center;
   flex-shrink: 0;
-  min-width: 58px;
+  min-width: 76px;
+}
+
+.score-box.tier-top {
+  background: var(--pastel-light);
+  border-color: var(--pastel-light-border);
+}
+
+.score-box.tier-strong {
+  background: var(--sage-bg);
+  border-color: var(--sage-border);
+}
+
+.score-box.tier-strong .score-val {
+  color: var(--sage-ink);
+}
+
+.score-box.tier-good {
+  background: var(--surface-subtle);
+  border-color: var(--border);
+}
+
+.score-box.tier-good .score-val {
+  color: var(--ink-secondary);
 }
 
 .score-val {
