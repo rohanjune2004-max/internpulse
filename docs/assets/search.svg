@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-label="Animated two-stage hybrid search: a query runs keyword BM25 and vector search in parallel, results are fused with weighted reciprocal rank fusion, then filtered and personalized into a ranked list">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .box { fill: #ffffff; stroke: #e6e4dd; stroke-width: 1.5; }
+    .t { font-size: 14px; font-weight: 700; fill: #171928; }
+    .s { font-size: 11.5px; fill: #767d92; }
+    .wire { fill: none; stroke: #d4d1c7; stroke-width: 2; }
+    .bar { transform-box: fill-box; transform-origin: left center; transform: scaleX(0); }
+    .lane .bar { animation: lane 8s ease-out infinite; }
+    .fuse .bar { animation: fuse 8s ease-out infinite; }
+    .res { opacity: 0; animation: res 8s ease-out infinite; }
+    @keyframes lane { 0%, 22% { transform: scaleX(0); } 32%, 92% { transform: scaleX(1); } 98%, 100% { transform: scaleX(0); } }
+    @keyframes fuse { 0%, 46% { transform: scaleX(0); } 54%, 92% { transform: scaleX(1); } 98%, 100% { transform: scaleX(0); } }
+    @keyframes res { 0%, 70% { opacity: 0; transform: translateX(-10px); } 76%, 92% { opacity: 1; transform: translateX(0); } 98%, 100% { opacity: 0; } }
+    .q { animation: q 8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes q { 0%, 100% { transform: scale(1); } 5% { transform: scale(1.06); } 10% { transform: scale(1); } }
+    .stage { opacity: 0.35; animation: stage 8s infinite; }
+    @keyframes stage { 0%, 56% { opacity: 0.35; } 60%, 92% { opacity: 1; } 98%, 100% { opacity: 0.35; } }
+  </style>
+  <defs>
+    <filter id="sh" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#171928" flood-opacity="0.07"/></filter>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="328" rx="20" fill="#f6f5f0" stroke="#e6e4dd" stroke-width="2"/>
+  <text x="32" y="44" font-size="20" font-weight="800" fill="#171928">Two-stage hybrid search</text>
+  <text x="32" y="66" font-size="13" fill="#767d92">Keyword and semantic search run side by side under the same SQL filters, then get fused and personalized.</text>
+
+  <!-- wires -->
+  <path id="a1" class="wire" d="M196 182 C220 182 222 128 248 128"/>
+  <path id="a2" class="wire" d="M196 182 C220 182 222 236 248 236"/>
+  <path id="b1" class="wire" d="M438 128 C462 128 462 182 488 182"/>
+  <path id="b2" class="wire" d="M438 236 C462 236 462 182 488 182"/>
+  <path id="c1" class="wire" d="M640 182 L664 182"/>
+  <path id="d1" class="wire" d="M804 182 L822 182"/>
+
+  <!-- Query -->
+  <g class="q">
+    <rect x="28" y="156" width="168" height="52" rx="26" fill="#46409b" filter="url(#sh)"/>
+    <text x="112" y="179" font-size="11" fill="#d7dbf8" text-anchor="middle">query</text>
+    <text x="112" y="196" font-size="13.5" font-weight="700" fill="#ffffff" text-anchor="middle">“remote ML intern”</text>
+  </g>
+  <text class="s" x="112" y="232" text-anchor="middle">asyncio.gather ⇉</text>
+
+  <!-- Lane: BM25 -->
+  <g class="lane">
+    <rect class="box" x="248" y="92" width="190" height="72" rx="12" filter="url(#sh)"/>
+    <text class="t" x="262" y="114">Keyword · OR-BM25</text>
+    <text class="s mono" x="262" y="130">to_tsquery · ts_rank_cd</text>
+    <rect class="bar" x="262" y="140" width="150" height="6" rx="3" fill="#9a5b13" opacity="0.85"/>
+    <rect class="bar" x="262" y="150" width="104" height="6" rx="3" fill="#9a5b13" opacity="0.55" style="animation-delay:0.15s"/>
+  </g>
+  <!-- Lane: Vector -->
+  <g class="lane">
+    <rect class="box" x="248" y="200" width="190" height="72" rx="12" filter="url(#sh)"/>
+    <text class="t" x="262" y="222">Semantic · pgvector</text>
+    <text class="s mono" x="262" y="238">HNSW cosine · 768-d</text>
+    <rect class="bar" x="262" y="248" width="164" height="6" rx="3" fill="#1d6b4c" opacity="0.85"/>
+    <rect class="bar" x="262" y="258" width="130" height="6" rx="3" fill="#1d6b4c" opacity="0.55" style="animation-delay:0.15s"/>
+  </g>
+
+  <!-- Fusion -->
+  <g class="fuse">
+    <rect x="488" y="132" width="152" height="100" rx="14" fill="#eef0ff" stroke="#d7dbf8" stroke-width="1.5" filter="url(#sh)"/>
+    <text class="t" x="564" y="156" text-anchor="middle">Weighted RRF</text>
+    <text x="564" y="174" font-size="12" font-weight="600" fill="#46409b" text-anchor="middle">0.35 BM25 · 0.65 vec</text>
+    <rect class="bar" x="502" y="188" width="124" height="7" rx="3.5" fill="#46409b"/>
+    <rect class="bar" x="502" y="200" width="98" height="7" rx="3.5" fill="#46409b" opacity="0.7" style="animation-delay:0.1s"/>
+    <rect class="bar" x="502" y="212" width="72" height="7" rx="3.5" fill="#46409b" opacity="0.45" style="animation-delay:0.2s"/>
+  </g>
+  <text class="s" x="564" y="252" text-anchor="middle">Stage 1 · candidates</text>
+  <text x="343" y="284" font-size="11.5" fill="#474d61" text-anchor="middle">⛔ SQL WHERE in both lanes: excluded companies · dismissed IDs · location / remote</text>
+
+  <!-- Stage 2 -->
+  <g class="stage">
+    <rect class="box" x="664" y="112" width="140" height="140" rx="14" filter="url(#sh)"/>
+    <text class="t" x="734" y="136" text-anchor="middle">Stage 2</text>
+    <g font-size="11.5" fill="#474d61">
+      <text x="678" y="160">🔁 Cohere rerank (opt.)</text>
+      <text x="678" y="181">✨ resume affinity</text>
+      <text x="678" y="202">👍 saved-role boost</text>
+      <text x="678" y="223">👎 like-dismissed ↓</text>
+      <text x="678" y="244">✓ match reasons</text>
+    </g>
+  </g>
+
+  <!-- Results -->
+  <g font-size="12" font-weight="600" fill="#171928">
+    <g class="res" style="animation-delay:0s"><rect class="box" x="822" y="112" width="112" height="30" rx="8"/><text x="834" y="132"><tspan fill="#46409b">#1</tspan> ML Intern</text></g>
+    <g class="res" style="animation-delay:0.25s"><rect class="box" x="822" y="148" width="112" height="30" rx="8"/><text x="834" y="168"><tspan fill="#46409b">#2</tspan> SWE Intern</text></g>
+    <g class="res" style="animation-delay:0.5s"><rect class="box" x="822" y="184" width="112" height="30" rx="8"/><text x="834" y="204"><tspan fill="#46409b">#3</tspan> Data Intern</text></g>
+    <g class="res" style="animation-delay:0.75s"><rect class="box" x="822" y="220" width="112" height="30" rx="8"/><text x="834" y="240"><tspan fill="#46409b">#4</tspan> Applied AI</text></g>
+  </g>
+  <text class="s" x="878" y="270" text-anchor="middle">~265 ms p50</text>
+
+  <!-- Packets, all on one 8 s clock -->
+  <g>
+    <circle r="5" fill="#9a5b13" opacity="0">
+      <animateMotion dur="8s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.1;0.22;1" calcMode="linear" path="M196 182 C220 182 222 128 248 128"/>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.1;0.11;0.21;0.22;1" dur="8s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="5" fill="#1d6b4c" opacity="0">
+      <animateMotion dur="8s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.1;0.22;1" calcMode="linear" path="M196 182 C220 182 222 236 248 236"/>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.1;0.11;0.21;0.22;1" dur="8s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="5" fill="#9a5b13" opacity="0">
+      <animateMotion dur="8s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.34;0.46;1" calcMode="linear" path="M438 128 C462 128 462 182 488 182"/>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.34;0.35;0.45;0.46;1" dur="8s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="5" fill="#1d6b4c" opacity="0">
+      <animateMotion dur="8s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.34;0.46;1" calcMode="linear" path="M438 236 C462 236 462 182 488 182"/>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.34;0.35;0.45;0.46;1" dur="8s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="5" fill="#46409b" opacity="0">
+      <animateMotion dur="8s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.54;0.6;1" calcMode="linear" path="M640 182 L664 182"/>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.54;0.55;0.59;0.6;1" dur="8s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="5" fill="#46409b" opacity="0">
+      <animateMotion dur="8s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.64;0.7;1" calcMode="linear" path="M804 182 L822 182"/>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.64;0.65;0.69;0.7;1" dur="8s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <!-- Footer numbers -->
+  <g font-size="12" fill="#474d61">
+    <text x="32" y="312">Whole-corpus eval (988 jobs, 20 queries):</text>
+    <text x="290" y="312" font-weight="700" fill="#46409b">Hybrid NDCG@10 0.788</text>
+    <text x="440" y="312">vs vector 0.773 · BM25 0.561 · +Cohere 0.754</text>
+  </g>
+</svg>

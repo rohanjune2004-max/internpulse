@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="410" viewBox="0 0 960 410" role="img" aria-label="Animated agent loop: the user asks for remote backend internships without Stripe; Gemini calls remember_preference, search_jobs and get_job_details, the preference is stored in memory, a guard blocks preference changes after untrusted job text is read, and a cited answer streams back">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .box { fill: #ffffff; stroke: #e6e4dd; stroke-width: 1.5; }
+    .wire { fill: none; stroke: #d4d1c7; stroke-width: 2; stroke-dasharray: 4 6; animation: dash 1.2s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -20; } }
+    .ring { transform-box: fill-box; transform-origin: center; animation: spin 6s linear infinite; }
+    .ring.fast { animation-duration: 1.4s; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .user { opacity: 0; animation: user 10s ease-out infinite; }
+    .bot { opacity: 0; animation: bot 10s ease-out infinite; }
+    .think { opacity: 0; animation: think 10s infinite; }
+    .mem { opacity: 0; animation: mem 10s infinite; }
+    .guard { opacity: 0; animation: guard 10s infinite; }
+    .block { opacity: 0; animation: block 10s infinite; }
+    @keyframes h0 { 0%, 24% { opacity: 0; } 26%, 34% { opacity: 1; } 36%, 100% { opacity: 0; } }
+    @keyframes h1 { 0%, 38% { opacity: 0; } 40%, 48% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    @keyframes h2 { 0%, 52% { opacity: 0; } 54%, 62% { opacity: 1; } 64%, 100% { opacity: 0; } }
+    @keyframes user { 0%, 2% { opacity: 0; transform: translateY(8px); } 6%, 92% { opacity: 1; transform: translateY(0); } 97%, 100% { opacity: 0; transform: translateY(8px); } }
+    @keyframes bot { 0%, 79% { opacity: 0; } 82%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+    @keyframes think { 0%, 15% { opacity: 0; } 18%, 70% { opacity: 0.9; } 74%, 100% { opacity: 0; } }
+    @keyframes mem { 0%, 33% { opacity: 0; } 36%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+    @keyframes guard { 0%, 62% { opacity: 0; } 64%, 74% { opacity: 1; } 78%, 100% { opacity: 0; } }
+    @keyframes block { 0%, 64% { opacity: 0; } 66%, 74% { opacity: 1; } 78%, 100% { opacity: 0; } }
+  </style>
+  <defs>
+    <filter id="sh" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#171928" flood-opacity="0.07"/></filter>
+    <clipPath id="typing"><rect x="36" y="226" height="96" width="0">
+      <animate attributeName="width" values="0;0;250;250;0" keyTimes="0;0.81;0.9;0.97;1" dur="10s" repeatCount="indefinite"/>
+    </rect></clipPath>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="408" rx="20" fill="#f6f5f0" stroke="#e6e4dd" stroke-width="2"/>
+  <text x="32" y="44" font-size="20" font-weight="800" fill="#171928">Inside one agent turn</text>
+  <text x="32" y="66" font-size="13" fill="#767d92">Gemini picks tools, memory keeps your preferences, and a guard stops posting text from changing them.</text>
+
+  <!-- Chat panel -->
+  <rect class="box" x="24" y="86" width="280" height="244" rx="14" filter="url(#sh)"/>
+  <text x="40" y="108" font-size="11" font-weight="700" fill="#767d92" letter-spacing="1">CHAT</text>
+  <g class="user">
+    <rect x="92" y="116" width="200" height="46" rx="14" fill="#46409b"/>
+    <text x="106" y="135" font-size="12.5" fill="#ffffff">Remote backend internships,</text>
+    <text x="106" y="152" font-size="12.5" fill="#ffffff">and hide Stripe for good.</text>
+  </g>
+  <g class="think">
+    <circle cx="48" cy="200" r="4" fill="#767d92"><animate attributeName="opacity" values="0.2;1;0.2" dur="1s" repeatCount="indefinite"/></circle>
+    <circle cx="62" cy="200" r="4" fill="#767d92"><animate attributeName="opacity" values="0.2;1;0.2" dur="1s" begin="0.2s" repeatCount="indefinite"/></circle>
+    <circle cx="76" cy="200" r="4" fill="#767d92"><animate attributeName="opacity" values="0.2;1;0.2" dur="1s" begin="0.4s" repeatCount="indefinite"/></circle>
+  </g>
+  <g class="bot">
+    <rect x="36" y="226" width="250" height="92" rx="14" fill="#f6f5f0" stroke="#e6e4dd"/>
+    <g clip-path="url(#typing)" font-size="12.5" fill="#171928">
+      <text x="50" y="248">Stripe is hidden from now on ✓</text>
+      <text x="50" y="270">Top picks: <tspan fill="#46409b" font-weight="700">[#412]</tspan> Backend Intern,</text>
+      <text x="50" y="290"><tspan fill="#46409b" font-weight="700">[#87]</tspan> Platform Intern (remote).</text>
+      <text x="50" y="308" font-size="11" fill="#767d92">cited IDs are checked against results</text>
+    </g>
+  </g>
+
+  <!-- Wires to tools -->
+  <path class="wire" d="M476 200 C520 200 516 112 560 112"/>
+  <path class="wire" d="M476 200 C520 200 516 162 560 162"/>
+  <path class="wire" d="M476 200 C520 200 516 212 560 212"/>
+  <path class="wire" d="M476 200 C520 200 516 262 560 262"/>
+  <path class="wire" d="M476 200 C520 200 516 312 560 312"/>
+
+  <!-- Core -->
+  <circle class="ring" cx="430" cy="200" r="60" fill="none" stroke="#d7dbf8" stroke-width="3" stroke-dasharray="10 8"/>
+  <g class="think"><circle class="ring fast" cx="430" cy="200" r="60" fill="none" stroke="#46409b" stroke-width="3" stroke-dasharray="40 340"/></g>
+  <circle cx="430" cy="200" r="46" fill="#46409b" filter="url(#sh)"/>
+  <text x="430" y="198" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle">Gemini</text>
+  <text x="430" y="215" font-size="10.5" fill="#d7dbf8" text-anchor="middle">tool calling</text>
+  <text x="430" y="282" font-size="11.5" fill="#474d61" text-anchor="middle">≤ 5 tool rounds per turn</text>
+  <text x="430" y="298" font-size="11.5" fill="#474d61" text-anchor="middle">model fallback · 28 s timeout</text>
+
+  <!-- Tools -->
+  <text x="560" y="84" font-size="11" font-weight="700" fill="#767d92" letter-spacing="1">TOOLS</text>
+  <rect class="box" x="560" y="92" width="210" height="40" rx="10"/>
+  <rect x="560" y="92" width="210" height="40" rx="10" fill="#eef0ff" stroke="#46409b" stroke-width="2" opacity="0" style="animation: h0 10s infinite"/>
+  <text class="mono" x="574" y="109" font-size="12.5" font-weight="700" fill="#171928">remember_preference()</text>
+  <text x="574" y="124" font-size="10.5" fill="#767d92">save “no Stripe” to memory</text>
+  <rect class="box" x="560" y="142" width="210" height="40" rx="10"/>
+  <rect x="560" y="142" width="210" height="40" rx="10" fill="#eef0ff" stroke="#46409b" stroke-width="2" opacity="0" style="animation: h1 10s infinite"/>
+  <text class="mono" x="574" y="159" font-size="12.5" font-weight="700" fill="#171928">search_jobs()</text>
+  <text x="574" y="174" font-size="10.5" fill="#767d92">hybrid search + SQL filters</text>
+  <rect class="box" x="560" y="192" width="210" height="40" rx="10"/>
+  <rect x="560" y="192" width="210" height="40" rx="10" fill="#eef0ff" stroke="#46409b" stroke-width="2" opacity="0" style="animation: h2 10s infinite"/>
+  <text class="mono" x="574" y="209" font-size="12.5" font-weight="700" fill="#171928">get_job_details()</text>
+  <text x="574" y="224" font-size="10.5" fill="#767d92">open the top posting</text>
+  <rect class="box" x="560" y="242" width="210" height="40" rx="10"/>
+  <text class="mono" x="574" y="259" font-size="12.5" font-weight="700" fill="#171928">compare_to_resume()</text>
+  <text x="574" y="274" font-size="10.5" fill="#767d92">skills gap vs your resume</text>
+  <rect class="box" x="560" y="292" width="210" height="40" rx="10"/>
+  <text class="mono" x="574" y="309" font-size="12.5" font-weight="700" fill="#171928">save_or_dismiss_job()</text>
+  <text x="574" y="324" font-size="10.5" fill="#767d92">bookmark or hide a role</text>
+  <g class="block">
+    <rect x="363" y="308" width="134" height="20" rx="10" fill="#fde8ec" stroke="#b4436c"/>
+    <text x="430" y="322" font-size="10.5" font-weight="700" fill="#b4436c" text-anchor="middle">writes now blocked</text>
+  </g>
+
+  <!-- Memory -->
+  <rect class="box" x="796" y="92" width="140" height="230" rx="14" filter="url(#sh)"/>
+  <text x="810" y="114" font-size="11" font-weight="700" fill="#767d92" letter-spacing="1">MEMORY</text>
+  <rect x="808" y="124" width="116" height="48" rx="8" fill="#f6f5f0"/>
+  <text x="816" y="143" font-size="11.5" font-weight="700" fill="#171928">Short-term</text>
+  <text x="816" y="160" font-size="10.5" fill="#767d92">recent chat window</text>
+  <rect x="808" y="180" width="116" height="62" rx="8" fill="#f6f5f0"/>
+  <text x="816" y="199" class="mono" font-size="10.5" font-weight="700" fill="#171928">preferences</text>
+  <text x="816" y="214" font-size="10.5" fill="#767d92">filters, enforced in SQL</text>
+  <g class="mem"><rect x="814" y="220" width="104" height="16" rx="8" fill="#eaf6f0" stroke="#c7e6d6"/><text x="866" y="232" font-size="10" font-weight="700" fill="#1d6b4c" text-anchor="middle">exclude: Stripe</text></g>
+  <rect x="808" y="250" width="116" height="60" rx="8" fill="#f6f5f0"/>
+  <text x="816" y="269" font-size="11.5" font-weight="700" fill="#171928">Episodic</text>
+  <text x="816" y="285" font-size="10.5" fill="#767d92">embedded facts,</text>
+  <text x="816" y="299" font-size="10.5" fill="#767d92">recalled by meaning</text>
+
+  <!-- Guard -->
+  <rect class="box" x="24" y="346" width="912" height="44" rx="12"/>
+  <rect class="guard" x="24" y="346" width="912" height="44" rx="12" fill="#fde8ec" stroke="#b4436c" stroke-width="1.5"/>
+  <path d="M48 356 l12 4 v8 c0 8 -6 12 -12 14 c-6 -2 -12 -6 -12 -14 v-8 z" fill="#eef0ff" stroke="#46409b" stroke-width="1.8"/>
+  <path d="M43 368 l4 4 l7 -8" fill="none" stroke="#46409b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="72" y="373" font-size="12.5" fill="#171928"><tspan font-weight="700">Untrusted-text guard:</tspan> after a posting is read, preference changes and dismissals are refused for the rest of the turn.</text>
+
+  <!-- Packets on one 10 s clock -->
+  <circle r="5" fill="#46409b" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.21;0.25;1" calcMode="linear" path="M476 200 C520 200 516 112 560 112"/>
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.21;0.215;0.245;0.25;1" dur="10s" repeatCount="indefinite"/>
+  </circle>
+  <circle r="5" fill="#46409b" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.35;0.39;1" calcMode="linear" path="M476 200 C520 200 516 162 560 162"/>
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.35;0.355;0.385;0.39;1" dur="10s" repeatCount="indefinite"/>
+  </circle>
+  <circle r="5" fill="#46409b" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.49;0.53;1" calcMode="linear" path="M476 200 C520 200 516 212 560 212"/>
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.49;0.495;0.525;0.53;1" dur="10s" repeatCount="indefinite"/>
+  </circle>
+  <circle r="5" fill="#1d6b4c" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.08;0.15;1" calcMode="linear" path="M292 128 C340 128 340 200 384 200"/>
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.08;0.085;0.145;0.15;1" dur="10s" repeatCount="indefinite"/>
+  </circle>
+  <circle r="5" fill="#46409b" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.3;0.34;1" calcMode="linear" path="M770 112 C786 112 780 186 796 186"/>
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.3;0.305;0.335;0.34;1" dur="10s" repeatCount="indefinite"/>
+  </circle>
+  <circle r="5" fill="#d48a2a" opacity="0">
+    <animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.72;0.79;1" calcMode="linear" path="M384 200 C330 200 320 262 280 262"/>
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.72;0.725;0.785;0.79;1" dur="10s" repeatCount="indefinite"/>
+  </circle>
+</svg>
