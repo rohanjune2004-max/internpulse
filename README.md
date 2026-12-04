@@ -3,13 +3,13 @@
 🚀 **Live Demo:** [https://internpulse-xi.vercel.app](https://internpulse-xi.vercel.app/)  
 📡 **Live API Docs (FastAPI Swagger):** [https://internpulse-tdqw.onrender.com/docs](https://internpulse-tdqw.onrender.com/docs)
 
-An end-to-end **AI career discovery & personalized job-matching agent** built for students and early-career engineers. InternPulse continuously ingests live tech and internship postings from **34 verified Greenhouse, Lever, and Ashby boards** (**988+ active jobs**), serves **two-stage hybrid semantic search + personalization + grounded match reasons** over PostgreSQL (`pgvector`), and powers a **stateful native tool-calling agent** with persistent two-tier memory and automated evaluations.
+An end-to-end **AI career discovery & personalized job-matching agent** built for students and early-career engineers. InternPulse continuously ingests live tech and internship postings from **34 verified Greenhouse, Lever, and Ashby boards** (**980+ active jobs**), serves **two-stage hybrid semantic search + personalization + grounded match reasons** over PostgreSQL (`pgvector`), and powers a **stateful native tool-calling agent** with persistent two-tier memory and automated evaluations.
 
 ---
 
 ## Features
 
-* **Live job feed:** about 988 active internship and early-career roles from 34 company boards on Greenhouse, Lever and Ashby, refreshed every 6 hours.
+* **Live job feed:** * **Live job feed:** about 980 active tech jobs, including internships and early-career roles, from 34 company boards on Greenhouse, Lever and Ashby, refreshed every 6 hours.
 * **Hybrid search:** keyword (BM25) and semantic (vector) search run together and are merged, with optional Cohere reranking. Filter by location or remote-only.
 * **AI agent chat:** ask in plain English ("remote backend internships, not Stripe"). The agent searches, opens postings, compares them to your resume, and remembers your preferences across conversations.
 * **Resume Fit Check:** upload a PDF resume. It is parsed into a structured profile and each job card shows grounded "Why this match" reasons.
