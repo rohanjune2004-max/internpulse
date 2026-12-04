@@ -19,7 +19,7 @@
   <img src="https://img.shields.io/badge/Gemini-tool_calling-8E75B2?logo=googlegemini&amp;logoColor=white" alt="Gemini"/>
 </p>
 
-An end-to-end **AI career discovery & personalized job-matching agent** built for students and early-career engineers. InternPulse continuously ingests live tech and internship postings from **34 verified Greenhouse, Lever, and Ashby boards** (**988+ active jobs**), serves **two-stage hybrid semantic search + personalization + grounded match reasons** over PostgreSQL (`pgvector`), and powers a **stateful native tool-calling agent** with persistent two-tier memory and automated evaluations.
+An end-to-end **AI career discovery & personalized job-matching agent** built for students and early-career engineers. InternPulse continuously ingests live tech and internship postings from **34 verified Greenhouse, Lever, and Ashby boards** (**980+ active jobs**), serves **two-stage hybrid semantic search + personalization + grounded match reasons** over PostgreSQL (`pgvector`), and powers a **stateful native tool-calling agent** with persistent two-tier memory and automated evaluations.
 
 <p align="center">
   <a href="#the-interface">Interface</a> ·
@@ -49,7 +49,7 @@ The UI is built to read like a job board, not a dashboard:
 
 ## Features
 
-* **Live job feed:** about 988 active internship and early-career roles from 34 company boards on Greenhouse, Lever and Ashby, refreshed every 6 hours.
+* **Live job feed:** about 980 active tech jobs, including internships and early-career roles, from 34 company boards on Greenhouse, Lever and Ashby, refreshed every 6 hours.
 * **Hybrid search:** keyword (BM25) and semantic (vector) search run together and are merged, with optional Cohere reranking. Filter by location or remote-only.
 * **AI agent chat:** ask in plain English ("remote backend internships, not Stripe"). The agent searches, opens postings, compares them to your resume, and remembers your preferences across conversations.
 * **Resume fit check:** upload a PDF resume. It is parsed into a structured profile, every card shows a grounded "Why it matches" line, and **Check my fit** asks the assistant for a skills-gap read on that role.
