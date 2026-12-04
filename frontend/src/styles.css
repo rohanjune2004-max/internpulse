@@ -778,6 +778,22 @@ body {
   color: var(--ink-muted);
 }
 
+.match-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.reason-pill {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--sage-ink);
+  background: var(--sage-bg);
+  border: 1px solid var(--sage-border);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
 /* TERTIARY: Quiet 2-line clamped summary so cards never feel text-heavy */
 .job-summary {
   margin: 0;

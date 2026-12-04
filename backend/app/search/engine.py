@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import math
+import re
 import time
 from typing import Any
 
@@ -14,6 +15,29 @@ from app.models import JobCard, JobDetail, SearchRequest, SearchResponse
 logger = logging.getLogger(__name__)
 
 RRF_K = 60
+BM25_RRF_WEIGHT = 0.35
+VECTOR_RRF_WEIGHT = 0.65
+
+STOPWORDS = {
+    "a", "an", "the", "and", "or", "for", "in", "on", "at", "to", "of", "with",
+    "by", "from", "as", "is", "are", "be", "me", "my", "i", "find", "show",
+    "looking", "want", "need", "role", "roles", "job", "jobs", "position",
+    "positions", "opening", "openings", "available", "right", "now", "please",
+}
+
+
+def build_or_tsquery(query: str) -> str:
+    """
+    Build a safe Postgres OR-style tsquery (e.g. 'python | backend | intern')
+    so multi-word natural-language queries are ranked fairly by ts_rank_cd
+    instead of failing whenever a single term is absent.
+    """
+    raw_tokens = re.findall(r"[a-zA-Z0-9]+", query.lower())
+    tokens = [t for t in raw_tokens if len(t) >= 2 and t not in STOPWORDS]
+    if not tokens:
+        tokens = [t for t in raw_tokens if t]
+    deduped = list(dict.fromkeys(tokens))[:12]
+    return " | ".join(deduped)
 
 
 def _to_float_list(vec: Any) -> list[float] | None:
@@ -35,7 +59,9 @@ def _cosine_sim(a: list[float], b: list[float]) -> float:
     return dot / (na * nb)
 
 
-def _build_filter_sql(req: SearchRequest, excluded_companies: list[str], dismissed_ids: set[int]) -> tuple[str, list[Any]]:
+def _build_filter_sql(
+    req: SearchRequest, excluded_companies: list[str], dismissed_ids: set[int]
+) -> tuple[str, list[Any]]:
     clauses = ["is_active = TRUE"]
     params: list[Any] = []
 
@@ -64,6 +90,7 @@ async def _load_user_personalization(user_id: str | None) -> dict[str, Any]:
     if not user_id:
         return {
             "profile_embedding": None,
+            "profile_skills": [],
             "excluded_companies": [],
             "saved_embeddings": [],
             "dismissed_ids": set(),
@@ -73,13 +100,15 @@ async def _load_user_personalization(user_id: str | None) -> dict[str, Any]:
     async with get_conn() as conn:
         async with conn.cursor() as cur:
             await cur.execute(
-                "SELECT profile_embedding, preferences_json FROM users WHERE user_id = %s",
+                "SELECT profile_embedding, profile_json, preferences_json FROM users WHERE user_id = %s",
                 (user_id,),
             )
             urow = await cur.fetchone()
             profile_emb = _to_float_list(urow[0]) if urow and urow[0] is not None else None
-            prefs = (urow[1] or {}) if urow else {}
+            profile_json = (urow[1] or {}) if urow else {}
+            prefs = (urow[2] or {}) if urow else {}
             excluded_companies = prefs.get("excluded_companies") or []
+            profile_skills = profile_json.get("skills") or []
 
             await cur.execute(
                 """
@@ -106,11 +135,62 @@ async def _load_user_personalization(user_id: str | None) -> dict[str, Any]:
 
     return {
         "profile_embedding": profile_emb,
+        "profile_skills": profile_skills,
         "excluded_companies": excluded_companies,
         "saved_embeddings": saved_embs[:10],
         "dismissed_ids": dismissed_ids,
         "dismissed_embeddings": dismissed_embs[:10],
     }
+
+
+def build_match_reasons(
+    query: str,
+    job_data: dict[str, Any],
+    breakdown: dict[str, float],
+    profile_skills: list[str],
+    remote_requested: bool,
+) -> list[str]:
+    """
+    Deterministic, zero-hallucination 'Why this match' reasons grounded strictly
+    in observed skill overlap, title tokens, retrieval signals, and user actions.
+    """
+    reasons: list[str] = []
+
+    # 1. Resume skill overlap (highest-signal personalization reason)
+    if profile_skills and job_data["skills"]:
+        cand_lower = {s.lower() for s in profile_skills}
+        matched = [s for s in job_data["skills"] if s.lower() in cand_lower]
+        if matched:
+            shown = ", ".join(matched[:4])
+            reasons.append(f"Matches {len(matched)} resume skill{'s' if len(matched) > 1 else ''}: {shown}")
+
+    # 2. Exact word-boundary query tokens in job title
+    q_tokens = [
+        t for t in dict.fromkeys(re.findall(r"[a-zA-Z0-9]+", query.lower()))
+        if len(t) >= 2 and t not in STOPWORDS
+    ]
+    title_l = job_data["title"].lower()
+    title_hits = [t for t in q_tokens if re.search(rf"\b{re.escape(t)}\b", title_l)]
+    if title_hits:
+        reasons.append(f"Title matches: {', '.join(title_hits[:3])}")
+
+    # 3. Retrieval & reranker signals
+    bm25_r = breakdown.get("bm25_rank", 0)
+    vec_r = breakdown.get("vec_rank", 0)
+    if breakdown.get("rerank", 0) >= 0.55:
+        reasons.append("High neural reranker relevance")
+    elif bm25_r and bm25_r <= 15 and vec_r and vec_r <= 15:
+        reasons.append("Strong keyword + semantic match")
+    elif vec_r and vec_r <= 10:
+        reasons.append("Strong semantic similarity")
+
+    # 4. Behavioral affinity & remote filter
+    if breakdown.get("save_affinity", 0) >= 0.65:
+        reasons.append("Similar to roles you saved")
+    if job_data["is_remote"] and (remote_requested or "remote" in query.lower()):
+        reasons.append("Remote-friendly")
+
+    return reasons[:3]
 
 
 async def _cohere_rerank(query: str, docs: list[str], top_n: int) -> dict[int, float] | None:
@@ -132,15 +212,15 @@ async def _cohere_rerank(query: str, docs: list[str], top_n: int) -> dict[int, f
         )
         return {r.index: float(r.relevance_score) for r in res.results}
     except Exception as exc:
-        logger.warning("Cohere rerank failed, falling back to RRF: %s", exc)
+        logger.warning("Cohere rerank failed, falling back to weighted RRF: %s", exc)
         return None
 
 
 async def search_jobs(req: SearchRequest) -> SearchResponse:
     """
     Two-stage retrieval & ranking pipeline:
-      Stage 1: Postgres BM25/FTS (tsvector) + pgvector HNSW cosine search -> Reciprocal Rank Fusion (RRF)
-      Stage 2: Cross-encoder neural reranking (Cohere) + User Personalization (resume profile + saves/dismissals)
+      Stage 1: Concurrent OR-style Postgres FTS (ts_rank_cd) + pgvector HNSW cosine search -> Weighted RRF (0.35/0.65)
+      Stage 2: Cross-encoder neural reranking (Cohere v3.5) + User Personalization (resume profile + saves/dismissals)
     Supports 'bm25', 'vector', 'hybrid', and 'hybrid_rerank' modes for apples-to-apples evaluation.
     """
     t0 = time.perf_counter()
@@ -163,9 +243,10 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
         or user_ctx["dismissed_embeddings"]
     )
     emb_col = "embedding" if need_embeddings else "NULL::vector AS embedding"
+    or_tsq = build_or_tsquery(req.query)
 
     async def _run_bm25():
-        if req.mode not in ("bm25", "hybrid", "hybrid_rerank"):
+        if req.mode not in ("bm25", "hybrid", "hybrid_rerank") or not or_tsq:
             return []
         async with get_conn() as conn:
             async with conn.cursor() as cur:
@@ -173,14 +254,14 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
                     f"""
                     SELECT id, source, company, title, location, is_remote, role_level, url,
                            structured_reqs, first_seen_at, last_seen_at, LEFT(description_text, 1200), {emb_col},
-                           ts_rank_cd(search_vector, websearch_to_tsquery('english', %s)) AS bm25_score
+                           ts_rank_cd(search_vector, to_tsquery('english', %s), 32) AS bm25_score
                     FROM jobs
                     WHERE {where_sql}
-                      AND search_vector @@ websearch_to_tsquery('english', %s)
+                      AND search_vector @@ to_tsquery('english', %s)
                     ORDER BY bm25_score DESC
                     LIMIT %s
                     """,
-                    [req.query, *filter_params, req.query, candidate_pool],
+                    [or_tsq, *filter_params, or_tsq, candidate_pool],
                 )
                 return await cur.fetchall()
 
@@ -205,7 +286,7 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
                 )
                 return await cur.fetchall()
 
-    # Run Stage 1A (BM25) and Stage 1B (Vector HNSW) concurrently for minimal latency
+    # Run Stage 1A (OR-BM25) and Stage 1B (Vector HNSW) concurrently
     bm25_rows, vec_rows = await asyncio.gather(_run_bm25(), _run_vector())
 
     for rank_idx, row in enumerate(bm25_rows, start=1):
@@ -228,18 +309,18 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
             breakdown = {"bm25_rank": float(bm25_ranks[jid]), "base": round(base, 5)}
         elif req.mode == "vector":
             base = vec_sims.get(jid, 0.0)
-            breakdown = {"cosine_sim": round(base, 4), "base": round(base, 4)}
+            breakdown = {"cosine_sim": round(base, 4), "vec_rank": float(vec_ranks.get(jid, 0)), "base": round(base, 4)}
         else:
             rrf = 0.0
             if jid in bm25_ranks:
-                rrf += 1.0 / (RRF_K + bm25_ranks[jid])
+                rrf += BM25_RRF_WEIGHT / (RRF_K + bm25_ranks[jid])
             if jid in vec_ranks:
-                rrf += 1.0 / (RRF_K + vec_ranks[jid])
+                rrf += VECTOR_RRF_WEIGHT / (RRF_K + vec_ranks[jid])
             base = rrf
             breakdown = {
                 "bm25_rank": float(bm25_ranks.get(jid, 0)),
                 "vec_rank": float(vec_ranks.get(jid, 0)),
-                "rrf": round(rrf, 5),
+                "weighted_rrf": round(rrf, 5),
             }
         scored.append((jid, base, breakdown))
 
@@ -311,6 +392,13 @@ async def search_jobs(req: SearchRequest) -> SearchResponse:
             url=row_map[jid]["url"],
             summary=row_map[jid]["summary"],
             skills=row_map[jid]["skills"],
+            match_reasons=build_match_reasons(
+                query=req.query,
+                job_data=row_map[jid],
+                breakdown=breakdown,
+                profile_skills=user_ctx["profile_skills"],
+                remote_requested=req.remote_only,
+            ),
             score=round(score, 4),
             score_breakdown=breakdown,
             first_seen_at=row_map[jid]["first_seen_at"],

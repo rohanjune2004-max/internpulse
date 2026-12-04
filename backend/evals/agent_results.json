@@ -1,22 +1,113 @@
 {
-  "scenarios_run": 5,
-  "tool_selection_accuracy": 1.0,
-  "groundedness_rate": 1.0,
-  "memory_persistence_pass": true,
-  "structured_schema_adherence": 1.0,
-  "avg_schema_attempts": 1.0,
-  "details": [
+  "scenarios_run": 16,
+  "tool_selection_expected_accuracy": 1.0,
+  "tool_selection_exact_accuracy": 0.9375,
+  "citation_validity_rate": 1.0,
+  "e2e_memory_sql_exclusion": {
+    "target_company": "Stripe",
+    "baseline_hits": 10,
+    "stored_excluded": [
+      "stripe"
+    ],
+    "after_sql_hits": 0,
+    "new_conversation_hits": 0,
+    "pass": true
+  },
+  "messy_resume_schema_eval": {
+    "resumes_tested": 6,
+    "strict_field_pass_rate": 1.0,
+    "avg_attempts": 1.0,
+    "details": [
+      {
+        "name": "rohan_backend_ai",
+        "passed": true,
+        "grad_year_expected": 2027,
+        "grad_year_got": 2027,
+        "missing_skills": [],
+        "attempts": 1
+      },
+      {
+        "name": "ananya_distributed_go",
+        "passed": true,
+        "grad_year_expected": 2026,
+        "grad_year_got": 2026,
+        "missing_skills": [],
+        "attempts": 1
+      },
+      {
+        "name": "messy_bullets_frontend",
+        "passed": true,
+        "grad_year_expected": 2028,
+        "grad_year_got": 2028,
+        "missing_skills": [],
+        "attempts": 1
+      },
+      {
+        "name": "no_grad_year_data",
+        "passed": true,
+        "grad_year_expected": null,
+        "grad_year_got": null,
+        "missing_skills": [],
+        "attempts": 1
+      },
+      {
+        "name": "systems_rust_cpp",
+        "passed": true,
+        "grad_year_expected": 2026,
+        "grad_year_got": 2026,
+        "missing_skills": [],
+        "attempts": 1
+      },
+      {
+        "name": "mobile_kotlin_swift",
+        "passed": true,
+        "grad_year_expected": 2027,
+        "grad_year_got": 2027,
+        "missing_skills": [],
+        "attempts": 1
+      }
+    ]
+  },
+  "scenario_details": [
     {
-      "name": "search_python_internships",
+      "name": "no_tool_greeting",
+      "expected_tools": [],
+      "called_tools": [],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "no_tool_concept",
+      "expected_tools": [],
+      "called_tools": [],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "no_tool_thanks",
+      "expected_tools": [],
+      "called_tools": [],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "search_python_intern",
       "expected_tools": [
         "search_jobs"
       ],
       "called_tools": [
         "search_jobs"
       ],
-      "tool_match": true,
-      "hallucinated_job_ids": [],
-      "grounded": true
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
     },
     {
       "name": "search_remote_ml",
@@ -26,21 +117,10 @@
       "called_tools": [
         "search_jobs"
       ],
-      "tool_match": true,
-      "hallucinated_job_ids": [],
-      "grounded": true
-    },
-    {
-      "name": "remember_user_preference",
-      "expected_tools": [
-        "remember_preference"
-      ],
-      "called_tools": [
-        "remember_preference"
-      ],
-      "tool_match": true,
-      "hallucinated_job_ids": [],
-      "grounded": true
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
     },
     {
       "name": "search_frontend_react",
@@ -50,9 +130,23 @@
       "called_tools": [
         "search_jobs"
       ],
-      "tool_match": true,
-      "hallucinated_job_ids": [],
-      "grounded": true
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "search_india_swe",
+      "expected_tools": [
+        "search_jobs"
+      ],
+      "called_tools": [
+        "search_jobs"
+      ],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
     },
     {
       "name": "search_data_sql",
@@ -62,9 +156,115 @@
       "called_tools": [
         "search_jobs"
       ],
-      "tool_match": true,
-      "hallucinated_job_ids": [],
-      "grounded": true
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "details_full_jd",
+      "expected_tools": [
+        "get_job_details"
+      ],
+      "called_tools": [
+        "get_job_details"
+      ],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "details_skills_check",
+      "expected_tools": [
+        "get_job_details"
+      ],
+      "called_tools": [
+        "get_job_details"
+      ],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "action_save_job",
+      "expected_tools": [
+        "save_or_dismiss_job"
+      ],
+      "called_tools": [
+        "save_or_dismiss_job"
+      ],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "action_dismiss_job",
+      "expected_tools": [
+        "save_or_dismiss_job"
+      ],
+      "called_tools": [
+        "save_or_dismiss_job"
+      ],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "compare_resume_gaps",
+      "expected_tools": [
+        "compare_to_resume"
+      ],
+      "called_tools": [
+        "compare_to_resume",
+        "get_job_details"
+      ],
+      "expected_match": true,
+      "exact_match": false,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "compare_resume_fit",
+      "expected_tools": [
+        "compare_to_resume"
+      ],
+      "called_tools": [
+        "compare_to_resume"
+      ],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "pref_location_stack",
+      "expected_tools": [
+        "remember_preference"
+      ],
+      "called_tools": [
+        "remember_preference"
+      ],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
+    },
+    {
+      "name": "pref_grad_year",
+      "expected_tools": [
+        "remember_preference"
+      ],
+      "called_tools": [
+        "remember_preference"
+      ],
+      "expected_match": true,
+      "exact_match": true,
+      "citation_valid": true,
+      "hallucinated_job_ids": []
     }
   ]
 }

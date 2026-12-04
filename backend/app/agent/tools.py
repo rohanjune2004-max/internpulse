@@ -151,7 +151,7 @@ async def execute_tool(user_id: str, name: str, args: dict[str, Any]) -> tuple[d
             location=args.get("location"),
             remote_only=bool(args.get("remote_only", False)),
             limit=min(max(int(args.get("limit", 8)), 1), 15),
-            mode="hybrid_rerank",
+            mode="hybrid",
         )
         res = await search_jobs(req)
         cards = [j.model_dump(mode="json") for j in res.results]

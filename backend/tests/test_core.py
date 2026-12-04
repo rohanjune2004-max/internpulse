@@ -1,3 +1,5 @@
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
 from pydantic import ValidationError
 
@@ -7,8 +9,11 @@ from app.ingestion.sources import (
     compute_content_hash,
     detect_remote,
 )
-from app.models import CandidateProfile, StructuredJobRequirements
-from app.search.engine import _cosine_sim
+from app.llm import extract_structured
+from app.models import CandidateProfile, JobCard, SearchRequest, StructuredJobRequirements
+from app.search.engine import _build_filter_sql, _cosine_sim, build_match_reasons, build_or_tsquery
+from evals.eval_agent import check_citation_validity
+from evals.eval_retrieval import EvalQuery, dcg_at_k, grade_result, has_kw
 
 
 def test_content_hash_is_deterministic_and_sensitive():
@@ -52,11 +57,7 @@ def test_pydantic_structured_schemas():
     with pytest.raises(ValidationError):
         StructuredJobRequirements(role_level="ceo_invalid")  # type: ignore[arg-type]
 
-    profile = CandidateProfile(
-        name="Rohan",
-        graduation_year=2027,
-        skills=["Python", "SQL"],
-    )
+    profile = CandidateProfile(name="Rohan", graduation_year=2027, skills=["Python", "SQL"])
     assert profile.graduation_year == 2027
 
 
@@ -64,3 +65,82 @@ def test_cosine_similarity():
     assert _cosine_sim([1.0, 0.0], [1.0, 0.0]) == pytest.approx(1.0)
     assert _cosine_sim([1.0, 0.0], [0.0, 1.0]) == pytest.approx(0.0)
     assert _cosine_sim([0.0, 0.0], [1.0, 0.0]) == 0.0
+
+
+def test_build_or_tsquery_strips_stopwords_and_uses_or():
+    tsq = build_or_tsquery("Find me a Python & FastAPI backend role in India!")
+    assert tsq == "python | fastapi | backend | india"
+    assert build_or_tsquery("   ") == ""
+
+
+def test_word_boundary_grader_avoids_substring_false_positives():
+    assert has_kw("Senior Email Marketing Manager", ["ai"]) is False
+    assert has_kw("Retail Operations Associate", ["ai"]) is False
+    assert has_kw("Google Ads Strategist", ["go"]) is False
+    assert has_kw("Build Systems Engineer", ["ui"]) is False
+    assert has_kw("Business Scenarios Analyst", ["ios"]) is False
+
+    assert has_kw("Applied AI Engineer", ["ai"]) is True
+    assert has_kw("Backend Engineer (Go / Rust)", ["go"]) is True
+    assert has_kw("iOS Mobile Engineer", ["ios"]) is True
+
+
+def test_grade_result_and_dcg_bounds():
+    eq = EvalQuery("python backend intern", ["intern", "backend"], ["python", "fastapi", "sql"], role_level="internship")
+    strong = JobCard(
+        id=1, source="greenhouse", company="Acme", title="Backend Software Intern",
+        location="Remote", is_remote=True, role_level="internship", url="https://x.com",
+        summary="Build Python and FastAPI APIs", skills=["Python", "FastAPI", "SQL"],
+    )
+    irrelevant = JobCard(
+        id=2, source="greenhouse", company="Acme", title="Email Retail Coordinator",
+        location="NY", is_remote=False, role_level="mid_senior", url="https://x.com",
+        summary="Manage email campaigns", skills=[],
+    )
+    assert grade_result(strong, eq) == 3
+    assert grade_result(irrelevant, eq) == 0
+    assert dcg_at_k([3, 2, 1], 10) > dcg_at_k([1, 2, 3], 10)
+
+
+def test_citation_validity_catches_hallucination_when_valid_ids_empty():
+    ok_empty, bad_empty = check_citation_validity("Try Stripe [#999] right now!", set())
+    assert ok_empty is False
+    assert bad_empty == [999]
+
+    ok_valid, bad_valid = check_citation_validity("Check Notion [#162] and Scale [#101].", {101, 162})
+    assert ok_valid is True
+    assert bad_valid == []
+
+
+def test_sql_filter_enforces_company_exclusions_and_dismissals():
+    req = SearchRequest(query="software engineer", location="India", role_level="internship")
+    where_sql, params = _build_filter_sql(req, excluded_companies=["Stripe"], dismissed_ids={42})
+    assert "NOT (LOWER(company) = ANY(%s))" in where_sql
+    assert "NOT (id = ANY(%s))" in where_sql
+    assert ["stripe"] in params
+    assert [42] in params
+
+
+def test_grounded_match_reasons():
+    reasons = build_match_reasons(
+        query="python backend intern",
+        job_data={"title": "Backend Engineer Intern", "skills": ["Python", "FastAPI", "Docker"], "is_remote": True},
+        breakdown={"bm25_rank": 3, "vec_rank": 2, "rerank": 0.72, "save_affinity": 0.7},
+        profile_skills=["Python", "FastAPI", "React"],
+        remote_requested=True,
+    )
+    assert any("Matches 2 resume skills: Python, FastAPI" in r for r in reasons)
+    assert any("Title matches:" in r for r in reasons)
+    assert len(reasons) <= 3
+
+
+@pytest.mark.asyncio
+async def test_extract_structured_retries_on_pydantic_validation_error():
+    bad_resp = MagicMock(text='{"role_level": "invalid_enum", "skills": ["Python"]}')
+    good_resp = MagicMock(text='{"role_level": "internship", "skills": ["Python", "SQL"], "is_remote_friendly": true, "summary": "Backend intern."}')
+
+    with patch("app.llm.generate_with_fallback", new=AsyncMock(side_effect=[bad_resp, good_resp])):
+        parsed, attempts = await extract_structured("Extract JD", StructuredJobRequirements, max_retries=2)
+        assert attempts == 2
+        assert parsed.role_level == "internship"
+        assert parsed.skills == ["Python", "SQL"]

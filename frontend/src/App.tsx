@@ -142,7 +142,7 @@ export default function App() {
 
   // Search panel state
   const [query, setQuery] = useState("python backend ai internship");
-  const [mode, setMode] = useState<"hybrid_rerank" | "hybrid" | "vector" | "bm25">("hybrid_rerank");
+  const [mode, setMode] = useState<"hybrid_rerank" | "hybrid" | "vector" | "bm25">("hybrid");
   const [roleLevel, setRoleLevel] = useState<string>("all");
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [jobs, setJobs] = useState<JobCard[]>([]);
@@ -585,6 +585,16 @@ export default function App() {
                     <span className="score-lbl">match</span>
                   </div>
                 </div>
+
+                {job.match_reasons && job.match_reasons.length > 0 && (
+                  <div className="match-reasons">
+                    {job.match_reasons.map((r, idx) => (
+                      <span key={idx} className="reason-pill">
+                        ✓ {r}
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 {job.summary && <p className="job-summary">{job.summary}</p>}
 

@@ -11,6 +11,7 @@ export interface JobCard {
   url: string;
   summary: string;
   skills: string[];
+  match_reasons?: string[];
   score: number;
   score_breakdown: Record<string, number>;
   first_seen_at?: string;

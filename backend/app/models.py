@@ -62,6 +62,7 @@ class JobCard(BaseModel):
     url: str
     summary: str = ""
     skills: list[str] = Field(default_factory=list)
+    match_reasons: list[str] = Field(default_factory=list)
     score: float = 0.0
     score_breakdown: dict[str, float] = Field(default_factory=dict)
     first_seen_at: datetime | None = None

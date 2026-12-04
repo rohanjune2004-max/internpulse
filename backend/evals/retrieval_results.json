@@ -1,38 +1,240 @@
 {
-  "bm25": {
-    "queries": 20,
-    "hit_rate_at_10": 0.85,
-    "strong_hit_at_3": 0.5,
-    "mrr_at_10": 0.8,
-    "ndcg_at_10": 0.4657,
-    "mean_latency_ms": 1565.2,
-    "p95_latency_ms": 2153.8
+  "corpus_size": 988,
+  "label_methodology": "Deterministic word-boundary heuristic relevance labels (0..3) graded across the full active corpus",
+  "metrics": {
+    "bm25": {
+      "queries": 20,
+      "queries_with_grade3_in_corpus": 19,
+      "strong_hit_at_10": 0.8947,
+      "recall_at_10_grade3": 0.3684,
+      "mrr_at_10_grade3": 0.5117,
+      "ndcg_at_10_whole_corpus": 0.5614,
+      "mean_latency_ms": 1758.4,
+      "p95_latency_ms": 1970.6
+    },
+    "vector": {
+      "queries": 20,
+      "queries_with_grade3_in_corpus": 19,
+      "strong_hit_at_10": 1.0,
+      "recall_at_10_grade3": 0.5503,
+      "mrr_at_10_grade3": 0.8672,
+      "ndcg_at_10_whole_corpus": 0.7732,
+      "mean_latency_ms": 1956.9,
+      "p95_latency_ms": 2370.9
+    },
+    "hybrid": {
+      "queries": 20,
+      "queries_with_grade3_in_corpus": 19,
+      "strong_hit_at_10": 1.0,
+      "recall_at_10_grade3": 0.5825,
+      "mrr_at_10_grade3": 0.8947,
+      "ndcg_at_10_whole_corpus": 0.7876,
+      "mean_latency_ms": 1774.2,
+      "p95_latency_ms": 2236.2
+    },
+    "hybrid_rerank": {
+      "queries": 20,
+      "queries_with_grade3_in_corpus": 19,
+      "strong_hit_at_10": 0.9474,
+      "recall_at_10_grade3": 0.5444,
+      "mrr_at_10_grade3": 0.7982,
+      "ndcg_at_10_whole_corpus": 0.7544,
+      "mean_latency_ms": 6707.4,
+      "p95_latency_ms": 28418.5
+    }
   },
-  "vector": {
-    "queries": 20,
-    "hit_rate_at_10": 1.0,
-    "strong_hit_at_3": 0.75,
-    "mrr_at_10": 1.0,
-    "ndcg_at_10": 0.8641,
-    "mean_latency_ms": 2068.5,
-    "p95_latency_ms": 2362.2
-  },
-  "hybrid": {
-    "queries": 20,
-    "hit_rate_at_10": 1.0,
-    "strong_hit_at_3": 0.8,
-    "mrr_at_10": 0.95,
-    "ndcg_at_10": 0.8039,
-    "mean_latency_ms": 1809.7,
-    "p95_latency_ms": 2635.0
-  },
-  "hybrid_rerank": {
-    "queries": 20,
-    "hit_rate_at_10": 1.0,
-    "strong_hit_at_3": 0.8,
-    "mrr_at_10": 0.9417,
-    "ndcg_at_10": 0.8265,
-    "mean_latency_ms": 2680.0,
-    "p95_latency_ms": 3134.1
-  }
+  "worst_3_queries_failure_analysis": [
+    {
+      "query": "python backend software engineer internship",
+      "hybrid_rerank_ndcg": 0.4286,
+      "bm25_top3": [
+        {
+          "id": 969,
+          "company": "Palantir",
+          "title": "Software Engineer, Internship",
+          "grade": 2
+        },
+        {
+          "id": 971,
+          "company": "Palantir",
+          "title": "Software Engineer, Internship",
+          "grade": 2
+        },
+        {
+          "id": 967,
+          "company": "Palantir",
+          "title": "Software Engineer, Internship",
+          "grade": 2
+        }
+      ],
+      "hybrid_rerank_top3": [
+        {
+          "id": 321,
+          "company": "MongoDB",
+          "title": "2027 - Software Engineer Intern, Dublin - 6 Month Internship",
+          "grade": 2
+        },
+        {
+          "id": 979,
+          "company": "Palantir",
+          "title": "Software Engineer, Internship - Infrastructure",
+          "grade": 2
+        },
+        {
+          "id": 322,
+          "company": "MongoDB",
+          "title": "2027 - Summer Software Engineer Intern, Dublin",
+          "grade": 2
+        }
+      ],
+      "whole_corpus_ideal_top3": [
+        {
+          "id": 310,
+          "company": "Coinbase",
+          "title": "Analytics Engineer Intern",
+          "grade": 3
+        },
+        {
+          "id": 16,
+          "company": "Figma",
+          "title": "Data Engineer Intern (2027)",
+          "grade": 3
+        },
+        {
+          "id": 18,
+          "company": "Figma",
+          "title": "PhD Intern, Data Science (2027)",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "query": "search ranking recommendation systems ml",
+      "hybrid_rerank_ndcg": 0.4963,
+      "bm25_top3": [
+        {
+          "id": 441,
+          "company": "Scale AI",
+          "title": "Frontier Agents Engineer (Forward Deployed Engineering)",
+          "grade": 0
+        },
+        {
+          "id": 440,
+          "company": "Scale AI",
+          "title": "Frontier Agents Engineer (Applied AI)",
+          "grade": 0
+        },
+        {
+          "id": 799,
+          "company": "Perplexity",
+          "title": "Member of Technical Staff (Search Engine Developer, Search Core)",
+          "grade": 2
+        }
+      ],
+      "hybrid_rerank_top3": [
+        {
+          "id": 512,
+          "company": "Discord",
+          "title": "Staff Software Engineer, Machine Learning (Consumer Revenue)",
+          "grade": 0
+        },
+        {
+          "id": 798,
+          "company": "Perplexity",
+          "title": "Member of Technical Staff (Machine Learning Engineer, Search)",
+          "grade": 3
+        },
+        {
+          "id": 82,
+          "company": "Discord",
+          "title": "Senior Machine Learning Engineer (Growth)",
+          "grade": 1
+        }
+      ],
+      "whole_corpus_ideal_top3": [
+        {
+          "id": 186,
+          "company": "Perplexity",
+          "title": "Internship - Search Machine Learning Engineer",
+          "grade": 3
+        },
+        {
+          "id": 188,
+          "company": "Perplexity",
+          "title": "Internship - Search Machine Learning Engineer",
+          "grade": 3
+        },
+        {
+          "id": 275,
+          "company": "Pinecone",
+          "title": "Senior/Staff Software Engineer, Search & Retrieval Infrastructure",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "query": "database storage engine postgres internals",
+      "hybrid_rerank_ndcg": 0.5648,
+      "bm25_top3": [
+        {
+          "id": 573,
+          "company": "GitLab",
+          "title": "Director of Engineering, Database Excellence",
+          "grade": 2
+        },
+        {
+          "id": 256,
+          "company": "Supabase",
+          "title": "Storage Platform Engineer",
+          "grade": 3
+        },
+        {
+          "id": 675,
+          "company": "Cloudflare",
+          "title": "Customer Reliability Engineer",
+          "grade": 1
+        }
+      ],
+      "hybrid_rerank_top3": [
+        {
+          "id": 894,
+          "company": "Supabase",
+          "title": "OrioleDB Developer",
+          "grade": 2
+        },
+        {
+          "id": 256,
+          "company": "Supabase",
+          "title": "Storage Platform Engineer",
+          "grade": 3
+        },
+        {
+          "id": 373,
+          "company": "Databricks",
+          "title": "Senior Software Engineer - Database Engine Internals",
+          "grade": 2
+        }
+      ],
+      "whole_corpus_ideal_top3": [
+        {
+          "id": 256,
+          "company": "Supabase",
+          "title": "Storage Platform Engineer",
+          "grade": 3
+        },
+        {
+          "id": 257,
+          "company": "Supabase",
+          "title": "Database Support Engineer (AMER)",
+          "grade": 3
+        },
+        {
+          "id": 685,
+          "company": "Cloudflare",
+          "title": "Distributed Systems Engineer - Data Platform (Delivery, Database, Retrieval)",
+          "grade": 3
+        }
+      ]
+    }
+  ]
 }
