@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300" role="img" aria-label="InternPulse: an AI agent that searches live internship and startup job boards">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .pulse { stroke-dasharray: 520; stroke-dashoffset: 520; animation: draw 3s ease-in-out infinite; }
+    @keyframes draw { 0% { stroke-dashoffset: 520; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 85% { stroke-dashoffset: 0; opacity: 0; } 100% { stroke-dashoffset: 520; opacity: 0; } }
+    .c1, .c2, .c3 { opacity: 0; }
+    .c1 { animation: c1 9s ease-out infinite; }
+    .c2 { animation: c2 9s ease-out infinite; }
+    .c3 { animation: c3 9s ease-out infinite; }
+    @keyframes c1 { 0%, 30% { opacity: 0; transform: translateY(14px); } 36%, 90% { opacity: 1; transform: translateY(0); } 96%, 100% { opacity: 0; transform: translateY(0); } }
+    @keyframes c2 { 0%, 35% { opacity: 0; transform: translateY(14px); } 41%, 90% { opacity: 1; transform: translateY(0); } 96%, 100% { opacity: 0; transform: translateY(0); } }
+    @keyframes c3 { 0%, 40% { opacity: 0; transform: translateY(14px); } 46%, 90% { opacity: 1; transform: translateY(0); } 96%, 100% { opacity: 0; transform: translateY(0); } }
+    .caret { animation: blink 0.8s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .chip { animation: float 4s ease-in-out infinite; }
+    .chip.b { animation-delay: -1.3s; }
+    .chip.c { animation-delay: -2.6s; }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  </style>
+  <defs>
+    <clipPath id="type"><rect x="560" y="44" height="40" width="0">
+      <animate attributeName="width" values="0;0;300;300;0" keyTimes="0;0.04;0.28;0.94;1" dur="9s" repeatCount="indefinite"/>
+    </rect></clipPath>
+    <filter id="shadow" x="-10%" y="-20%" width="120%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#16263f" flood-opacity="0.07"/></filter>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="298" rx="20" fill="#f3f4f6" stroke="#d9dde4" stroke-width="2"/>
+
+  <!-- Title -->
+  <g transform="translate(48 38) scale(1.35)">
+    <rect width="40" height="40" rx="6" fill="#16263f"/>
+    <path d="M15 12v-2.5A1.5 1.5 0 0 1 16.5 8h7A1.5 1.5 0 0 1 25 9.5V12" fill="none" stroke="#fff" stroke-width="2.4"/>
+    <rect x="7" y="12" width="26" height="20" rx="3" fill="#fff"/>
+    <path d="M7 23h7l3-6 5 10 3-4h8" fill="none" stroke="#e0a100" stroke-width="2.6" stroke-linejoin="round"/>
+  </g>
+  <text x="114" y="96" font-size="54" font-weight="800" fill="#16263f" letter-spacing="-1.5">Intern<tspan fill="#e0a100">Pulse</tspan></text>
+
+  <!-- Heartbeat line -->
+  <path d="M48 132 H150 L162 132 L174 104 L188 160 L202 116 L212 132 H290 L300 132 L310 114 L320 146 L328 132 H440" fill="none" stroke="#c5cedc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="pulse" d="M48 132 H150 L162 132 L174 104 L188 160 L202 116 L212 132 H290 L300 132 L310 114 L320 146 L328 132 H440" fill="none" stroke="#e0a100" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle r="5" fill="#e0a100">
+    <animateMotion dur="3s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.6;1" calcMode="linear" path="M48 132 H150 L162 132 L174 104 L188 160 L202 116 L212 132 H290 L300 132 L310 114 L320 146 L328 132 H440"/>
+    <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.6;0.8;1" dur="3s" repeatCount="indefinite"/>
+  </circle>
+
+  <text x="48" y="186" font-size="18" fill="#47546b">An AI agent for off-campus internships &amp; startup jobs.</text>
+  <text x="48" y="210" font-size="15" fill="#6b768a">Live ATS feeds → hybrid search → tool-calling agent with memory.</text>
+
+  <!-- Stat chips -->
+  <g class="chip"><rect x="48" y="232" width="122" height="34" rx="17" fill="#e8ecf3" stroke="#c5cedc"/><text x="109" y="254" font-size="13.5" font-weight="600" fill="#16263f" text-anchor="middle">34 job boards</text></g>
+  <g class="chip b"><rect x="180" y="232" width="134" height="34" rx="17" fill="#e6eef9" stroke="#bfd2ee"/><text x="247" y="254" font-size="13.5" font-weight="600" fill="#1c4f9c" text-anchor="middle">988+ live roles</text></g>
+  <g class="chip c"><rect x="324" y="232" width="150" height="34" rx="17" fill="#fdf3d6" stroke="#f2d98a"/><text x="399" y="254" font-size="13.5" font-weight="600" fill="#8a6200" text-anchor="middle">265 ms p50 search</text></g>
+
+  <!-- Search box with typing -->
+  <rect x="520" y="40" width="392" height="48" rx="24" fill="#ffffff" stroke="#c5cbd5" filter="url(#shadow)"/>
+  <circle cx="544" cy="62" r="7" fill="none" stroke="#6b768a" stroke-width="2"/><line x1="549" y1="67" x2="554" y2="72" stroke="#6b768a" stroke-width="2" stroke-linecap="round"/>
+  <g clip-path="url(#type)"><text x="564" y="70" font-size="15.5" fill="#16263f">remote ML internship, but not Stripe</text></g>
+  <rect class="caret" y="52" width="2" height="21" fill="#16263f">
+    <animate attributeName="x" values="564;564;864;864;564" keyTimes="0;0.04;0.28;0.94;1" dur="9s" repeatCount="indefinite"/>
+  </rect>
+
+  <!-- Result cards -->
+  <g class="c1">
+    <rect x="520" y="104" width="392" height="54" rx="12" fill="#ffffff" stroke="#d9dde4" filter="url(#shadow)"/>
+    <circle cx="548" cy="131" r="14" fill="#e8ecf3"/><text x="548" y="136" font-size="13" font-weight="700" fill="#16263f" text-anchor="middle">P</text>
+    <text x="572" y="127" font-size="14" font-weight="600" fill="#16263f">ML Engineer Intern, Search</text>
+    <text x="572" y="145" font-size="12" fill="#6b768a">Perplexity · Remote</text>
+    <rect x="842" y="119" width="56" height="24" rx="12" fill="#e8ecf3"/><text x="870" y="135" font-size="12" font-weight="700" fill="#16263f" text-anchor="middle">#1 rank</text>
+  </g>
+  <g class="c2">
+    <rect x="520" y="166" width="392" height="54" rx="12" fill="#ffffff" stroke="#d9dde4" filter="url(#shadow)"/>
+    <circle cx="548" cy="193" r="14" fill="#e6eef9"/><text x="548" y="198" font-size="13" font-weight="700" fill="#1c4f9c" text-anchor="middle">D</text>
+    <text x="572" y="189" font-size="14" font-weight="600" fill="#16263f">Software Engineer Intern, AI</text>
+    <text x="572" y="207" font-size="12" fill="#6b768a">Databricks · Remote</text>
+    <rect x="842" y="181" width="56" height="24" rx="12" fill="#e8ecf3"/><text x="870" y="197" font-size="12" font-weight="700" fill="#16263f" text-anchor="middle">#2 rank</text>
+  </g>
+  <g class="c3">
+    <rect x="520" y="228" width="392" height="54" rx="12" fill="#ffffff" stroke="#d9dde4" filter="url(#shadow)"/>
+    <circle cx="548" cy="255" r="14" fill="#fdf3d6"/><text x="548" y="260" font-size="13" font-weight="700" fill="#8a6200" text-anchor="middle">S</text>
+    <text x="572" y="251" font-size="14" font-weight="600" fill="#16263f">Applied AI Intern</text>
+    <text x="572" y="269" font-size="12" fill="#6b768a">Supabase · Remote</text>
+    <rect x="842" y="243" width="56" height="24" rx="12" fill="#e8ecf3"/><text x="870" y="259" font-size="12" font-weight="700" fill="#16263f" text-anchor="middle">#3 rank</text>
+  </g>
+</svg>
