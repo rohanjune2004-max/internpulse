@@ -1,9 +1,49 @@
-# InternPulse — AI Off-Campus Internship & Startup Job Agent
+<p align="center">
+  <img src="docs/assets/hero.svg" width="100%" alt="InternPulse: type a request like 'remote ML internship, but not Stripe' and get ranked live roles"/>
+</p>
 
-🚀 **Live Demo:** [https://internpulse-xi.vercel.app](https://internpulse-xi.vercel.app/)  
-📡 **Live API Docs (FastAPI Swagger):** [https://internpulse-tdqw.onrender.com/docs](https://internpulse-tdqw.onrender.com/docs)
+<h1 align="center">InternPulse</h1>
+<p align="center"><b>AI agent for off-campus internships &amp; startup jobs</b></p>
+
+<p align="center">
+  <a href="https://internpulse-xi.vercel.app/"><img src="https://img.shields.io/badge/Live_demo-internpulse--xi.vercel.app-16263f?style=for-the-badge" alt="Live demo"/></a>
+  <a href="https://internpulse-tdqw.onrender.com/docs"><img src="https://img.shields.io/badge/API_docs-Swagger-e0a100?style=for-the-badge" alt="API docs"/></a>
+</p>
+<p align="center">
+  <a href="https://github.com/rohanjune2004-max/internpulse/actions/workflows/evals.yml"><img src="https://github.com/rohanjune2004-max/internpulse/actions/workflows/evals.yml/badge.svg" alt="CI evals"/></a>
+  <a href="https://github.com/rohanjune2004-max/internpulse/actions/workflows/sync.yml"><img src="https://github.com/rohanjune2004-max/internpulse/actions/workflows/sync.yml/badge.svg" alt="Job sync"/></a>
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12"/>
+  <img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&amp;logoColor=white" alt="FastAPI"/>
+  <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&amp;logoColor=black" alt="React 18"/>
+  <img src="https://img.shields.io/badge/Postgres-pgvector-4169E1?logo=postgresql&amp;logoColor=white" alt="Postgres + pgvector"/>
+  <img src="https://img.shields.io/badge/Gemini-tool_calling-8E75B2?logo=googlegemini&amp;logoColor=white" alt="Gemini"/>
+</p>
 
 An end-to-end **AI career discovery & personalized job-matching agent** built for students and early-career engineers. InternPulse continuously ingests live tech and internship postings from **34 verified Greenhouse, Lever, and Ashby boards** (**980+ active jobs**), serves **two-stage hybrid semantic search + personalization + grounded match reasons** over PostgreSQL (`pgvector`), and powers a **stateful native tool-calling agent** with persistent two-tier memory and automated evaluations.
+
+<p align="center">
+  <a href="#the-interface">Interface</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#deep-dives">Deep dives</a> ·
+  <a href="#evaluation-results">Evals</a> ·
+  <a href="#running-locally">Run locally</a> ·
+  <a href="#api-reference">API</a>
+</p>
+
+---
+
+## The Interface
+
+<p align="center">
+  <img src="docs/assets/screenshot.png" width="100%" alt="InternPulse redesign: career assistant on the left, ranked open roles with why-it-matches reasons on the right"/>
+</p>
+
+The UI is built to read like a job board, not a dashboard:
+
+* **Ink navy with one marigold accent.** Marigold only marks things that matter: the logo's pulse, assistant replies, saved items, the Remote tag and keyboard focus.
+* **Listings divided by rules, not boxed in cards.** Each role shows its rank, company, location, level, a one-line "Why it matches", top skills, and plain-text actions (**Save**, **Not for me**, **Check my fit**) next to a single **Apply** button.
+* **Plain language.** "Career assistant", "Open roles" and "Saved and notes" replace the technical labels, and the assistant reminds people to check each posting before applying.
+* **Live counts in the header** ("986 open jobs, including 164 internships at 34 companies") and the search time beside the results.
 
 ---
 
@@ -12,15 +52,15 @@ An end-to-end **AI career discovery & personalized job-matching agent** built fo
 * **Live job feed:** about 980 active tech jobs, including internships and early-career roles, from 34 company boards on Greenhouse, Lever and Ashby, refreshed every 6 hours.
 * **Hybrid search:** keyword (BM25) and semantic (vector) search run together and are merged, with optional Cohere reranking. Filter by location or remote-only.
 * **AI agent chat:** ask in plain English ("remote backend internships, not Stripe"). The agent searches, opens postings, compares them to your resume, and remembers your preferences across conversations.
-* **Resume Fit Check:** upload a PDF resume. It is parsed into a structured profile and each job card shows grounded "Why this match" reasons.
+* **Resume fit check:** upload a PDF resume. It is parsed into a structured profile, every card shows a grounded "Why it matches" line, and **Check my fit** asks the assistant for a skills-gap read on that role.
 * **Save / dismiss:** dismissed jobs and excluded companies are filtered out in SQL, not just hidden by the prompt.
-* **Works on mobile:** split view on desktop, AI Agent / Live Jobs tabs on phones and tablets.
+* **Works on mobile:** side-by-side panels on desktop, Assistant / Jobs tabs on phones and tablets.
 
 ## Tech Stack
 
 | Layer | Technology |
 | :--- | :--- |
-| Frontend | React 18, TypeScript, Vite, react-markdown, lucide-react (deployed on Vercel) |
+| Frontend | React 18, TypeScript, Vite, react-markdown; Archivo + Source Sans 3 type (deployed on Vercel) |
 | Backend | Python 3.12, FastAPI, Pydantic, psycopg 3 async pool (deployed on Render via Docker) |
 | Database | PostgreSQL + `pgvector` (HNSW index) on Neon |
 | AI | Google Gemini (`google-genai`) for chat, tool calling and 768-dim embeddings; Cohere Rerank v3.5 (optional) |
@@ -28,7 +68,47 @@ An end-to-end **AI career discovery & personalized job-matching agent** built fo
 
 ---
 
-## Architecture
+## How It Works
+
+<p align="center">
+  <img src="docs/assets/flow.svg" width="100%" alt="Animated data flow from job boards through sync, Postgres and the search engine, agent and resume parser to the React UI"/>
+</p>
+
+**The life of one request**, from a job posting appearing on a company board to a ranked card on your screen:
+
+| Step | What happens | Where in the code |
+| :---: | :--- | :--- |
+| **1** | A cron job pulls postings from 34 Greenhouse, Lever and Ashby boards | `ingestion/sources.py`, [`sync.yml`](.github/workflows/sync.yml) |
+| **2** | Each posting is hashed. Only new or edited ones are embedded with Gemini; closed ones are soft-deleted | `ingestion/sync.py` |
+| **3** | Jobs and their 768-d vectors land in Postgres with an HNSW index | `db.py` |
+| **4** | You type or chat. Keyword and vector search run in parallel and are fused | `search/engine.py` |
+| **5** | The agent decides which tools to call, remembering preferences like "no Stripe" | `agent/loop.py`, `agent/tools.py`, `agent/memory.py` |
+| **6** | The answer streams back over SSE with cited job IDs and "why this match" reasons | `main.py`, `frontend/src/App.tsx` |
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as You
+    participant UI as React UI
+    participant API as FastAPI
+    participant AG as Gemini agent
+    participant SE as Search engine
+    participant DB as Postgres + pgvector
+    U->>UI: "Remote backend internships, hide Stripe"
+    UI->>API: POST /api/agent/chat (Bearer token)
+    API->>AG: message + recent chat + memories
+    AG->>DB: remember_preference(excluded: Stripe)
+    AG->>SE: search_jobs("backend intern", remote)
+    SE->>DB: BM25 ‖ HNSW vector (WHERE company NOT IN …)
+    DB-->>SE: candidates
+    SE-->>AG: fused, personalized top-k + reasons
+    AG-->>API: answer citing [#id]s
+    API-->>UI: SSE stream + job cards
+    UI-->>U: ranked roles, Stripe gone
+```
+
+<details>
+<summary><b>Static architecture diagram</b></summary>
 
 ```mermaid
 flowchart LR
@@ -41,6 +121,42 @@ flowchart LR
     Agent <--> PG
     Resume --> PG
 ```
+
+</details>
+
+---
+
+## Deep Dives
+
+### 🔎 Two-stage hybrid search
+
+<p align="center">
+  <img src="docs/assets/search.svg" width="100%" alt="Animated hybrid search: BM25 and vector lanes fused by weighted RRF, then personalized into a ranked list"/>
+</p>
+
+* **Stage 1:** OR-style BM25 (`to_tsquery` + `ts_rank_cd`) and pgvector HNSW cosine search run concurrently with `asyncio.gather`. Both lanes share the same SQL `WHERE` clause, so excluded companies, dismissed jobs and location filters are enforced by the database, not by the prompt.
+* **Fusion:** Weighted Reciprocal Rank Fusion (`0.35 × BM25 + 0.65 × vector`) picked from the whole-corpus eval below.
+* **Stage 2:** optional Cohere Rerank v3.5, then personalization (resume skills, similarity to saved roles, a penalty for roles like ones you dismissed) and deterministic "why this match" reasons.
+
+### 🤖 Inside one agent turn
+
+<p align="center">
+  <img src="docs/assets/agent.svg" width="100%" alt="Animated agent turn: Gemini calls remember_preference, search_jobs and get_job_details, memory stores the exclusion, and a guard blocks writes after job text is read"/>
+</p>
+
+* **Native tool calling** on `google-genai` (no agent framework): 5 tools, at most 5 tool rounds per turn, multi-model fallback and a hard 28 s timeout.
+* **Two-tier memory:** a short-term chat window, plus long-term `preferences_json` (applied as SQL filters) and embedded episodic facts recalled by similarity.
+* **Untrusted-text guard:** job postings are written by third parties. Once the agent has read one in full, any `remember_preference` call or dismissal is refused for the rest of that turn, so text planted in a posting can't quietly change your settings.
+
+### 🔄 Incremental sync
+
+<p align="center">
+  <img src="docs/assets/sync.svg" width="100%" alt="Animated incremental sync: postings pass a SHA-256 hash gate and are routed as unchanged, edited, new or gone"/>
+</p>
+
+* A **SHA-256 `content_hash`** decides what to do with every posting, so unchanged jobs cost **0 embedding calls**.
+* Closed roles are **soft-deleted** (`is_active = FALSE`), and only for boards whose fetch succeeded, so one flaky board never wipes its jobs.
+* Runs every 6 hours from [`sync.yml`](.github/workflows/sync.yml), with batches of 25 and `retryDelay`-aware backoff on rate limits.
 
 ---
 

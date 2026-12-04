@@ -1,23 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import {
-  Bookmark,
-  Brain,
-  Briefcase,
-  Building2,
-  ChevronDown,
-  ChevronRight,
-  ExternalLink,
-  FileText,
-  MapPin,
-  Search,
-  Send,
-  Sparkles,
-  ThumbsDown,
-  X,
-  Zap,
-} from "lucide-react";
-import {
   AgentStreamEvent,
   fetchStats,
   fetchUserState,
@@ -30,6 +13,17 @@ import {
   uploadResumeApi,
   UserState,
 } from "./api";
+
+function Logo() {
+  return (
+    <svg className="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <rect width="40" height="40" rx="6" fill="#16263f" />
+      <path d="M15 12v-2.5A1.5 1.5 0 0 1 16.5 8h7A1.5 1.5 0 0 1 25 9.5V12" fill="none" stroke="#fff" strokeWidth="2.4" />
+      <rect x="7" y="12" width="26" height="20" rx="3" fill="#fff" />
+      <path d="M7 23h7l3-6 5 10 3-4h8" fill="none" stroke="#e0a100" strokeWidth="2.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 interface ChatMessage {
   id: string;
@@ -46,11 +40,11 @@ const STARTER_PROMPTS = [
 ];
 
 const TOOL_LABELS: Record<string, { running: string; done: string }> = {
-  search_jobs: { running: "Searching live jobs…", done: "Searched live jobs" },
-  get_job_details: { running: "Reading full job details…", done: "Checked job details" },
-  save_or_dismiss_job: { running: "Updating saved list…", done: "Updated saved list" },
-  compare_to_resume: { running: "Comparing with your resume…", done: "Compared with resume" },
-  remember_preference: { running: "Saving preference…", done: "Saved preference to memory" },
+  search_jobs: { running: "Searching live jobs...", done: "Searched live jobs" },
+  get_job_details: { running: "Reading full job details...", done: "Checked job details" },
+  save_or_dismiss_job: { running: "Updating saved list...", done: "Updated saved list" },
+  compare_to_resume: { running: "Comparing with your resume...", done: "Compared with resume" },
+  remember_preference: { running: "Saving preference...", done: "Saved preference to memory" },
 };
 
 function ToolSummary({
@@ -65,7 +59,7 @@ function ToolSummary({
       if (!entry) return t.name.replace(/_/g, " ");
       return t.done ? entry.done : entry.running;
     })
-    .join(" · ");
+    .join(", ");
 
   return (
     <div className="tool-summary-wrap">
@@ -74,8 +68,8 @@ function ToolSummary({
         className="tool-summary-btn"
         onClick={() => setExpanded((v) => !v)}
       >
-        {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         <span>{labelText}</span>
+        <span className="tool-toggle">{expanded ? "Hide" : "Details"}</span>
       </button>
       {expanded && (
         <div className="tool-details">
@@ -98,11 +92,11 @@ function formatRoleLevel(level: string): string | null {
     case "internship":
       return "Internship";
     case "new_grad":
-      return "New Grad";
+      return "New grad";
     case "junior":
       return "Junior";
     case "mid_senior":
-      return "Mid / Senior";
+      return "Mid and senior";
     default:
       return null;
   }
@@ -131,7 +125,7 @@ export default function App() {
       id: "welcome",
       role: "assistant",
       content:
-        "Hi! I'm InternPulse — your live AI internship & startup job agent. I search real Greenhouse, Lever, and Ashby job boards using hybrid BM25 + vector search, remember your preferences across sessions, and compare postings against your resume. Ask me anything or upload your PDF resume!",
+        "Tell me the role, skills or city you want. I can search current openings, compare them with your resume and remember your preferences. I am an AI assistant, so check each posting before you apply.",
     },
   ]);
   const [chatInput, setChatInput] = useState("");
@@ -304,7 +298,7 @@ export default function App() {
     try {
       const res = await uploadResumeApi(userId, file);
       setUploadStatus(
-        `Parsed ${res.profile.skills?.length || 0} skills via Pydantic (${res.validation_attempts} attempt). Ranking is now personalized!`
+        `Resume added. Found ${res.profile.skills?.length || 0} skills, and results now take them into account.`
       );
       await refreshSidebar();
       await runSearch();
@@ -331,24 +325,19 @@ export default function App() {
       {/* Header */}
       <header className="topbar">
         <div className="brand">
-          <div className="brand-icon">
-            <Zap size={18} />
-          </div>
+          <Logo />
           <div>
             <h1>InternPulse</h1>
-            <span className="subtitle">Live Startup Jobs • Hybrid Search + Tool-Calling Agent</span>
+            <span className="subtitle">Internships and early-career jobs</span>
           </div>
         </div>
 
         <div className="header-stats">
           {stats && (
-            <div className="stat-pill">
-              <span className="dot" />
-              <strong>{stats.active_jobs}</strong> active jobs •{" "}
-              <strong>{stats.internships}</strong> internships •{" "}
-              <strong>{stats.companies}</strong> startups
-              {stats.closed_jobs > 0 && ` • ${stats.closed_jobs} closed filtered`}
-            </div>
+            <p className="stats">
+              <strong>{stats.active_jobs}</strong> open jobs, including{" "}
+              <strong>{stats.internships}</strong> internships at <strong>{stats.companies}</strong> companies
+            </p>
           )}
 
           <input
@@ -363,17 +352,15 @@ export default function App() {
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
           >
-            <FileText size={15} />
             {uploading
-              ? "Parsing PDF..."
+              ? "Reading resume..."
               : userState?.profile?.skills?.length
               ? `Resume (${userState.profile.skills.length} skills)`
-              : "Upload Resume PDF"}
+              : "Upload resume"}
           </button>
 
           <button className="btn btn-primary" onClick={() => setDrawerOpen(true)}>
-            <Brain size={15} />
-            Memory & Saved ({(userState?.saved_jobs.length || 0) + (userState?.memories.length || 0)})
+            Saved and notes ({(userState?.saved_jobs.length || 0) + (userState?.memories.length || 0)})
           </button>
         </div>
       </header>
@@ -382,7 +369,7 @@ export default function App() {
         <div className="banner">
           <span>{uploadStatus}</span>
           <button onClick={() => setUploadStatus(null)}>
-            <X size={14} />
+            Close
           </button>
         </div>
       )}
@@ -394,16 +381,14 @@ export default function App() {
           className={`mobile-tab ${mobileTab === "agent" ? "active" : ""}`}
           onClick={() => setMobileTab("agent")}
         >
-          <Sparkles size={15} />
-          <span>AI Agent</span>
+          <span>Assistant</span>
         </button>
         <button
           type="button"
           className={`mobile-tab ${mobileTab === "search" ? "active" : ""}`}
           onClick={() => setMobileTab("search")}
         >
-          <Search size={15} />
-          <span>Live Jobs {jobs.length > 0 ? `(${jobs.length})` : ""}</span>
+          <span>Jobs {jobs.length > 0 ? `(${jobs.length})` : ""}</span>
         </button>
       </nav>
 
@@ -412,11 +397,8 @@ export default function App() {
         {/* Left: AI Agent Panel */}
         <section className="panel agent-panel">
           <div className="panel-header">
-            <div className="panel-title">
-              <Sparkles size={16} className="accent" />
-              <h2>AI Career Agent</h2>
-            </div>
-            <span className="badge">Native Tool Calling + Memory</span>
+            <h2>Career assistant</h2>
+            <span className="note">AI</span>
           </div>
 
           <div className="chat-scroll">
@@ -436,7 +418,7 @@ export default function App() {
                       {m.content}
                     </ReactMarkdown>
                   ) : agentBusy && m.role === "assistant" ? (
-                    "Thinking & calling tools..."
+                    "Working on it..."
                   ) : (
                     ""
                   )}
@@ -469,11 +451,11 @@ export default function App() {
             <input
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Ask for internships, save preferences, or compare to your resume..."
+              placeholder="Ask about a role, city or skill"
               disabled={agentBusy}
             />
             <button type="submit" className="btn btn-primary" disabled={agentBusy || !chatInput.trim()}>
-              <Send size={15} />
+              Send
             </button>
           </form>
         </section>
@@ -481,11 +463,10 @@ export default function App() {
         {/* Right: Hybrid Search & Ranked Job Feed */}
         <section className="panel search-panel">
           <div className="panel-header">
-            <div className="panel-title">
-              <Search size={16} className="accent" />
-              <h2>Hybrid Semantic Search & Ranking</h2>
-            </div>
-            {latencyMs !== null && <span className="badge">{latencyMs} ms</span>}
+            <h2>Open roles</h2>
+            {latencyMs !== null && (
+              <span className="note">{jobs.length} results in {Math.round(latencyMs)} ms</span>
+            )}
           </div>
 
           <form
@@ -499,7 +480,7 @@ export default function App() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search roles, stacks, domains (e.g. python llm backend intern)..."
+                placeholder="Try: python backend intern"
               />
               <button type="submit" className="btn btn-primary" disabled={searching}>
                 {searching ? "..." : "Search"}
@@ -514,12 +495,12 @@ export default function App() {
                   setMode(next);
                   runSearch({ mode: next });
                 }}
-                title="Retrieval Strategy"
+                title="Search method"
               >
-                <option value="hybrid_rerank">Mode: Hybrid RRF + Rerank</option>
-                <option value="hybrid">Mode: Hybrid (BM25 + Vector RRF)</option>
-                <option value="vector">Mode: Vector Only (pgvector)</option>
-                <option value="bm25">Mode: BM25 Only (Postgres FTS)</option>
+                <option value="hybrid_rerank">Hybrid search with rerank</option>
+                <option value="hybrid">Hybrid search</option>
+                <option value="vector">Vector search only</option>
+                <option value="bm25">Keyword search only</option>
               </select>
 
               <select
@@ -530,11 +511,11 @@ export default function App() {
                   runSearch({ roleLevel: next });
                 }}
               >
-                <option value="all">Level: All</option>
+                <option value="all">All levels</option>
                 <option value="internship">Internships</option>
-                <option value="new_grad">New Grad</option>
+                <option value="new_grad">New grad</option>
                 <option value="junior">Junior</option>
-                <option value="mid_senior">Mid / Senior</option>
+                <option value="mid_senior">Mid and senior</option>
               </select>
 
               <select
@@ -546,7 +527,7 @@ export default function App() {
                 }}
                 title="Filter by location"
               >
-                <option value="all">Location: Any</option>
+                <option value="all">Any location</option>
                 <option value="India">India</option>
                 <option value="United States">United States</option>
                 <option value="Europe">Europe</option>
@@ -571,13 +552,13 @@ export default function App() {
           <div className="job-list">
             {searching && jobs.length === 0 && (
               <div className="empty-state">
-                Connecting to live jobs index &amp; ranking matches… (first load can take ~20s if the free backend just woke up)
+                Loading jobs. The first load can take about 20 seconds.
               </div>
             )}
 
             {jobs.length === 0 && !searching && (
               <div className="empty-state">
-                No active jobs matched these filters. Try broadening the role level or query.
+                No jobs match these filters. Try another level or search.
               </div>
             )}
 
@@ -586,42 +567,21 @@ export default function App() {
               return (
               <article key={job.id} className="job-card">
                 <div className="job-top">
+                  <span className="rank" title={`Rank ${idx + 1}: ${JSON.stringify(job.score_breakdown)}`}>{idx + 1}</span>
                   <div className="job-heading-block">
-                    <div className="job-company-row">
-                      <span className="company-pill">
-                        <Building2 size={12} />
-                        {job.company}
-                      </span>
-                      {roleLabel && (
-                        <span className="tag tag-indigo">
-                          <Briefcase size={10} />
-                          {roleLabel}
-                        </span>
-                      )}
-                      {job.is_remote && <span className="tag tag-sage">Remote</span>}
+                    <h3 className="job-title">{job.title}</h3>
+                    <div className="job-meta">
+                      <strong>{job.company}</strong>
+                      <span>{job.location}</span>
+                      {roleLabel && <span>{roleLabel}</span>}
+                      {job.is_remote && !/remote/i.test(job.location) && <span className="remote">Remote</span>}
                       <span className="job-id-ref">#{job.id}</span>
                     </div>
-                    <h3 className="job-title">{job.title}</h3>
-                    <div className="job-location">
-                      <MapPin size={12} />
-                      <span>{job.location}</span>
-                    </div>
-                  </div>
-
-                  <div className="score-box" title={`Rank #${idx + 1} · ${JSON.stringify(job.score_breakdown)}`}>
-                    <span className="score-val">#{idx + 1}</span>
-                    <span className="score-lbl">rank</span>
                   </div>
                 </div>
 
                 {job.match_reasons && job.match_reasons.length > 0 && (
-                  <div className="match-reasons">
-                    {job.match_reasons.map((r, idx) => (
-                      <span key={idx} className="reason-pill">
-                        ✓ {r}
-                      </span>
-                    ))}
-                  </div>
+                  <p className="match-reasons">Why it matches: {job.match_reasons.join("; ")}</p>
                 )}
 
                 {job.summary && <p className="job-summary">{job.summary}</p>}
@@ -641,13 +601,13 @@ export default function App() {
                     className={`btn-mini ${savedIds.has(job.id) ? "saved" : ""}`}
                     onClick={() => handleInteraction(job.id, "save")}
                   >
-                    <Bookmark size={13} /> {savedIds.has(job.id) ? "Saved" : "Save"}
+                    {savedIds.has(job.id) ? "Saved" : "Save"}
                   </button>
                   <button
                     className="btn-mini"
                     onClick={() => handleInteraction(job.id, "dismiss")}
                   >
-                    <ThumbsDown size={13} /> Dismiss
+                    Not for me
                   </button>
                   <button
                     className="btn-mini btn-fit"
@@ -659,7 +619,7 @@ export default function App() {
                           {
                             id: "fit-no-resume-" + Date.now(),
                             role: "assistant",
-                            content: `Please upload your PDF resume first using **Upload Resume PDF** at the top, and I'll compare your exact skills & gaps against **${job.title}** at **${job.company}** (\`#${job.id}\`)!`,
+                            content: `Please upload your PDF resume first using **Upload resume** at the top, and I'll compare your exact skills & gaps against **${job.title}** at **${job.company}** (\`#${job.id}\`)!`,
                           },
                         ]);
                         fileInputRef.current?.click();
@@ -668,7 +628,7 @@ export default function App() {
                       sendMessage(`Compare my resume to job #${job.id} (${job.title} at ${job.company}) and tell me my gaps.`);
                     }}
                   >
-                    <Sparkles size={13} /> Fit Check
+                    Check my fit
                   </button>
                   <a
                     className="btn-mini apply-link"
@@ -676,7 +636,7 @@ export default function App() {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Apply <ExternalLink size={12} />
+                    Apply
                   </a>
                 </div>
               </article>
@@ -691,19 +651,19 @@ export default function App() {
         <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)}>
           <aside className="drawer" onClick={(e) => e.stopPropagation()}>
             <div className="drawer-head">
-              <h3>User Profile, Memory & Saved Jobs</h3>
+              <h3>Your profile and saved jobs</h3>
               <button onClick={() => setDrawerOpen(false)}>
-                <X size={18} />
+                Close
               </button>
             </div>
 
             <div className="drawer-section">
-              <h4>Parsed Resume Profile (Pydantic)</h4>
+              <h4>From your resume</h4>
               {userState?.profile?.skills?.length ? (
                 <div className="drawer-card">
-                  <strong>{userState.profile.name || "Uploaded Candidate"}</strong>
+                  <strong>{userState.profile.name || "Your resume"}</strong>
                   {userState.profile.graduation_year && (
-                    <span className="muted"> • Class of {userState.profile.graduation_year}</span>
+                    <span className="muted">, class of {userState.profile.graduation_year}</span>
                   )}
                   <p className="muted">{userState.profile.experience_summary}</p>
                   <div className="skills-row">
@@ -715,12 +675,12 @@ export default function App() {
                   </div>
                 </div>
               ) : (
-                <p className="muted">No resume uploaded yet. Upload a PDF to personalize search rankings.</p>
+                <p className="muted">No resume uploaded yet. Upload a PDF to get results suited to you.</p>
               )}
             </div>
 
             <div className="drawer-section">
-              <h4>Episodic Agent Memories (pgvector)</h4>
+              <h4>What the assistant remembers</h4>
               {userState?.memories?.length ? (
                 <ul className="mem-list">
                   {userState.memories.map((m) => (
@@ -729,25 +689,25 @@ export default function App() {
                 </ul>
               ) : (
                 <p className="muted">
-                  Tell the agent your preferences (e.g. &ldquo;Remember I want remote Python internships&rdquo;) to persist facts across sessions.
+                  Tell the assistant your preferences (e.g. &ldquo;Remember I want remote Python internships&rdquo;) and it will keep that for next time.
                 </p>
               )}
             </div>
 
             <div className="drawer-section">
-              <h4>Saved Jobs ({userState?.saved_jobs.length || 0})</h4>
+              <h4>Saved jobs ({userState?.saved_jobs.length || 0})</h4>
               {userState?.saved_jobs?.length ? (
                 <ul className="saved-list">
                   {userState.saved_jobs.map((j) => (
                     <li key={j.id}>
                       <a href={j.url} target="_blank" rel="noreferrer">
-                        <strong>{j.title}</strong> — {j.company} ({j.location})
+                        <strong>{j.title}</strong>, {j.company} ({j.location})
                       </a>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="muted">Save jobs to train your personalized affinity ranking.</p>
+                <p className="muted">Saved jobs appear here and improve your results.</p>
               )}
             </div>
           </aside>
