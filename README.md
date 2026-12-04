@@ -9,7 +9,7 @@ An end-to-end **AI career discovery & personalized job-matching agent** built fo
 
 ## Features
 
-* **Live job feed:** * **Live job feed:** about 980 active tech jobs, including internships and early-career roles, from 34 company boards on Greenhouse, Lever and Ashby, refreshed every 6 hours.
+* **Live job feed:** about 980 active tech jobs, including internships and early-career roles, from 34 company boards on Greenhouse, Lever and Ashby, refreshed every 6 hours.
 * **Hybrid search:** keyword (BM25) and semantic (vector) search run together and are merged, with optional Cohere reranking. Filter by location or remote-only.
 * **AI agent chat:** ask in plain English ("remote backend internships, not Stripe"). The agent searches, opens postings, compares them to your resume, and remembers your preferences across conversations.
 * **Resume Fit Check:** upload a PDF resume. It is parsed into a structured profile and each job card shows grounded "Why this match" reasons.
