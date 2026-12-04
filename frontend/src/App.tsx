@@ -17,10 +17,30 @@ import {
 function Logo() {
   return (
     <svg className="logo" viewBox="0 0 40 40" aria-hidden="true">
-      <rect width="40" height="40" rx="6" fill="#16263f" />
-      <path d="M15 12v-2.5A1.5 1.5 0 0 1 16.5 8h7A1.5 1.5 0 0 1 25 9.5V12" fill="none" stroke="#fff" strokeWidth="2.4" />
-      <rect x="7" y="12" width="26" height="20" rx="3" fill="#fff" />
-      <path d="M7 23h7l3-6 5 10 3-4h8" fill="none" stroke="#e0a100" strokeWidth="2.6" strokeLinejoin="round" />
+      <rect width="40" height="40" rx="9" fill="#ffe08a" />
+      <path d="M15 12v-2.5A1.5 1.5 0 0 1 16.5 8h7A1.5 1.5 0 0 1 25 9.5V12" fill="none" stroke="#14264a" strokeWidth="2.4" />
+      <rect x="6" y="12" width="28" height="21" rx="4" fill="#14264a" />
+      <path d="M6 23.5h8l3-6.5 5 11 3-4.5h9" fill="none" stroke="#ffe08a" strokeWidth="2.4" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+const ICONS = {
+  search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21",
+  upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
+  bookmark: "M6 3h12v18l-6-4-6 4z",
+  pin: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7.5a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z",
+  cross: "M6 6l12 12M18 6 6 18",
+  target: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  out: "M7 17 17 7M9 7h8v8",
+  doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  chat: "M4 5h16v11H10l-5 4v-4H4z",
+};
+
+function Icon({ name }: { name: keyof typeof ICONS }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={ICONS[name]} />
     </svg>
   );
 }
@@ -328,16 +348,17 @@ export default function App() {
           <Logo />
           <div>
             <h1>InternPulse</h1>
-            <span className="subtitle">Internships and early-career jobs</span>
+            <span className="subtitle">Find your first role</span>
           </div>
         </div>
 
         <div className="header-stats">
           {stats && (
-            <p className="stats">
-              <strong>{stats.active_jobs}</strong> open jobs, including{" "}
-              <strong>{stats.internships}</strong> internships at <strong>{stats.companies}</strong> companies
-            </p>
+            <dl className="stats">
+              <div><dt>open jobs</dt><dd>{stats.active_jobs}</dd></div>
+              <div><dt>internships</dt><dd>{stats.internships}</dd></div>
+              <div><dt>companies</dt><dd>{stats.companies}</dd></div>
+            </dl>
           )}
 
           <input
@@ -352,6 +373,7 @@ export default function App() {
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
           >
+            <Icon name="upload" />
             {uploading
               ? "Reading resume..."
               : userState?.profile?.skills?.length
@@ -360,6 +382,7 @@ export default function App() {
           </button>
 
           <button className="btn btn-primary" onClick={() => setDrawerOpen(true)}>
+            <Icon name="bookmark" />
             Saved and notes ({(userState?.saved_jobs.length || 0) + (userState?.memories.length || 0)})
           </button>
         </div>
@@ -397,8 +420,8 @@ export default function App() {
         {/* Left: AI Agent Panel */}
         <section className="panel agent-panel">
           <div className="panel-header">
-            <h2>Career assistant</h2>
-            <span className="note">AI</span>
+            <h2><Icon name="chat" />Career assistant</h2>
+            <span className="ai-tag">AI</span>
           </div>
 
           <div className="chat-scroll">
@@ -425,6 +448,13 @@ export default function App() {
                 </div>
               </div>
             ))}
+            {messages.length === 1 && (
+              <ul className="guide">
+                <li><Icon name="search" /><div><strong>Search openings</strong><span>By role, skill or city</span></div></li>
+                <li><Icon name="doc" /><div><strong>Check your fit</strong><span>Upload a resume to see matches and gaps</span></div></li>
+                <li><Icon name="bookmark" /><div><strong>Remember preferences</strong><span>Such as remote only or Bengaluru</span></div></li>
+              </ul>
+            )}
             <div ref={chatEndRef} />
           </div>
 
@@ -463,7 +493,7 @@ export default function App() {
         {/* Right: Hybrid Search & Ranked Job Feed */}
         <section className="panel search-panel">
           <div className="panel-header">
-            <h2>Open roles</h2>
+            <h2><Icon name="search" />Open roles</h2>
             {latencyMs !== null && (
               <span className="note">{jobs.length} results in {Math.round(latencyMs)} ms</span>
             )}
@@ -483,7 +513,8 @@ export default function App() {
                 placeholder="Try: python backend intern"
               />
               <button type="submit" className="btn btn-primary" disabled={searching}>
-                {searching ? "..." : "Search"}
+                <Icon name="search" />
+                {searching ? "Searching" : "Search"}
               </button>
             </div>
 
@@ -567,13 +598,15 @@ export default function App() {
               return (
               <article key={job.id} className="job-card">
                 <div className="job-top">
-                  <span className="rank" title={`Rank ${idx + 1}: ${JSON.stringify(job.score_breakdown)}`}>{idx + 1}</span>
+                  <span className="monogram" title={`Result ${idx + 1}`} aria-hidden="true">
+                    {job.company.charAt(0).toUpperCase()}
+                  </span>
                   <div className="job-heading-block">
                     <h3 className="job-title">{job.title}</h3>
                     <div className="job-meta">
                       <strong>{job.company}</strong>
-                      <span>{job.location}</span>
-                      {roleLabel && <span>{roleLabel}</span>}
+                      <span className="place"><Icon name="pin" />{job.location}</span>
+                      {roleLabel && <span className="level">{roleLabel}</span>}
                       {job.is_remote && !/remote/i.test(job.location) && <span className="remote">Remote</span>}
                       <span className="job-id-ref">#{job.id}</span>
                     </div>
@@ -581,7 +614,7 @@ export default function App() {
                 </div>
 
                 {job.match_reasons && job.match_reasons.length > 0 && (
-                  <p className="match-reasons">Why it matches: {job.match_reasons.join("; ")}</p>
+                  <p className="match-reasons"><strong>Why it matches</strong> <em>{job.match_reasons.join("; ")}</em></p>
                 )}
 
                 {job.summary && <p className="job-summary">{job.summary}</p>}
@@ -601,12 +634,14 @@ export default function App() {
                     className={`btn-mini ${savedIds.has(job.id) ? "saved" : ""}`}
                     onClick={() => handleInteraction(job.id, "save")}
                   >
+                    <Icon name="bookmark" />
                     {savedIds.has(job.id) ? "Saved" : "Save"}
                   </button>
                   <button
                     className="btn-mini"
                     onClick={() => handleInteraction(job.id, "dismiss")}
                   >
+                    <Icon name="cross" />
                     Not for me
                   </button>
                   <button
@@ -628,6 +663,7 @@ export default function App() {
                       sendMessage(`Compare my resume to job #${job.id} (${job.title} at ${job.company}) and tell me my gaps.`);
                     }}
                   >
+                    <Icon name="target" />
                     Check my fit
                   </button>
                   <a
@@ -637,6 +673,7 @@ export default function App() {
                     rel="noreferrer"
                   >
                     Apply
+                    <Icon name="out" />
                   </a>
                 </div>
               </article>
