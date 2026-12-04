@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     gemini_embed_model: str = "gemini-embedding-001"
     embedding_dim: int = 768
 
+    session_secret: str = ""
+    sync_token: str = ""
+
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 
     @property

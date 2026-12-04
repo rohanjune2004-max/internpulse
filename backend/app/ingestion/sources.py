@@ -144,6 +144,12 @@ SENIOR_TITLE_RE = re.compile(
 )
 
 
+MID_TITLE_RE = re.compile(
+    r"\b(sde|swe|software\s+(engineer|developer))\s*[- ]?(2|3|4|ii|iii|iv)\b",
+    re.IGNORECASE,
+)
+
+
 def classify_role_level(title: str, description: str = "") -> str:
     """
     Strict word-boundary classifier so words like 'Internal' never match 'intern'.
@@ -153,7 +159,7 @@ def classify_role_level(title: str, description: str = "") -> str:
         return "internship"
     if NEW_GRAD_TITLE_RE.search(title):
         return "new_grad"
-    if SENIOR_TITLE_RE.search(title):
+    if SENIOR_TITLE_RE.search(title) or MID_TITLE_RE.search(title):
         return "mid_senior"
     if JUNIOR_TITLE_RE.search(title):
         return "junior"
@@ -172,9 +178,10 @@ def detect_remote(location: str, title: str, is_remote_flag: bool = False) -> bo
     (e.g., Ashby HQ roles like 'New York, NY (HQ)' that carry noisy flags).
     """
     combined = f"{location} {title}".lower()
+    # "distributed" only counts in the location: "Distributed Systems Engineer" is not remote
     explicit_remote = any(
-        k in combined for k in ("remote", "anywhere", "distributed", "work from home", "wfh")
-    )
+        k in combined for k in ("remote", "anywhere", "work from home", "wfh")
+    ) or "distributed" in location.lower()
     if explicit_remote:
         return True
     explicit_onsite = any(k in location.lower() for k in ("(hq)", "on-site", "onsite", "in-office", "in person"))

@@ -7,6 +7,27 @@ An end-to-end **AI career discovery & personalized job-matching agent** built fo
 
 ---
 
+## Features
+
+* **Live job feed:** about 988 active internship and early-career roles from 34 company boards on Greenhouse, Lever and Ashby, refreshed every 6 hours.
+* **Hybrid search:** keyword (BM25) and semantic (vector) search run together and are merged, with optional Cohere reranking. Filter by location or remote-only.
+* **AI agent chat:** ask in plain English ("remote backend internships, not Stripe"). The agent searches, opens postings, compares them to your resume, and remembers your preferences across conversations.
+* **Resume Fit Check:** upload a PDF resume. It is parsed into a structured profile and each job card shows grounded "Why this match" reasons.
+* **Save / dismiss:** dismissed jobs and excluded companies are filtered out in SQL, not just hidden by the prompt.
+* **Works on mobile:** split view on desktop, AI Agent / Live Jobs tabs on phones and tablets.
+
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| Frontend | React 18, TypeScript, Vite, react-markdown, lucide-react (deployed on Vercel) |
+| Backend | Python 3.12, FastAPI, Pydantic, psycopg 3 async pool (deployed on Render via Docker) |
+| Database | PostgreSQL + `pgvector` (HNSW index) on Neon |
+| AI | Google Gemini (`google-genai`) for chat, tool calling and 768-dim embeddings; Cohere Rerank v3.5 (optional) |
+| Tooling | `uv`, pytest, ruff, GitHub Actions (CI evals + 6-hourly sync cron) |
+
+---
+
 ## Architecture
 
 ```mermaid
@@ -37,6 +58,8 @@ flowchart LR
 
 ## Evaluation Results
 
+> **Note:** these figures were recorded before later changes to role classification and the eval checks (and the skill check then used substring matching). Re-run the evals before relying on them. Retrieval labels are keyword heuristics, and the RRF weights were not validated on a held-out query set. Citation validity only checks that cited job IDs exist.
+
 ### 1. Whole-Corpus Retrieval Benchmark (`backend/evals/eval_retrieval.py`)
 
 Evaluated across **20 engineering & early-career queries** against the **entire live corpus of 988 active jobs** using **deterministic word-boundary (`\b...\b`) heuristic relevance labels (0–3)**. Ideal DCG@10 and `Recall@10` are computed over **all 988 active jobs** (not pooled from only the 4 systems), and `StrongHit@10` / `MRR@10` require **grade 3** to prevent metric saturation.
@@ -49,7 +72,7 @@ Evaluated across **20 engineering & early-career queries** against the **entire 
 | **Weighted Hybrid + Cohere Rerank v3.5** | `0.947` | `0.544` | `0.798` | `0.754` |
 
 **Measured v1 → v2 → v3 Iterations:**
-1. **Eliminated AND-BM25 Strawman & Equal-RRF Drag:** Replacing `websearch_to_tsquery` (strict AND) with OR-style `to_tsquery` raised BM25 fairness (`NDCG@10: 0.466 → 0.561`), and tuning **Weighted RRF (`0.35 / 0.65`)** lifted Hybrid above **both** BM25 (**+58% Recall@10**, **+75% MRR@10**, **+40% NDCG@10**) and pure Vector on every single quality metric (`Recall@10: 0.550 → 0.583`, `MRR@10: 0.867 → 0.895`, `NDCG@10: 0.773 → 0.788`).
+1. **Eliminated AND-BM25 Strawman & Equal-RRF Drag:** Replacing `websearch_to_tsquery` (strict AND) with OR-style `to_tsquery` raised BM25 fairness (`NDCG@10: 0.466 → 0.561`), and tuning **Weighted RRF (`0.35 / 0.65`)** lifted Hybrid above **both** BM25 (**+58% Recall@10**, **+75% MRR@10**, **+40% NDCG@10**) and pure Vector on Recall@10, MRR@10 and NDCG@10 (StrongHit@10 ties at 1.000; the margin is small on 20 queries) (`Recall@10: 0.550 → 0.583`, `MRR@10: 0.867 → 0.895`, `NDCG@10: 0.773 → 0.788`).
 2. **Eval-Driven Default Selection:** Because Weighted Hybrid RRF outperformed Cohere Rerank v3.5 on whole-corpus `Recall@10` (`0.583` vs `0.544`) and `NDCG@10` (`0.788` vs `0.754`) while cutting latency dramatically, we set **Weighted Hybrid RRF** as the default production search mode (keeping Cohere Rerank selectable in the UI).
 3. **Production Latency (Warm Render US-East → Neon US-East):** Co-located warm search latency is measured separately over 50 live requests in `backend/evals/latency_results.json` (see Warm Latency section below).
 
@@ -69,8 +92,8 @@ Each scenario runs with an **isolated fresh `user_id`** (zero cross-test leakage
 | **Tool-Selection Accuracy (16 scenarios: all 5 tools + 3 no-tool turns)** | **`100%` expected (16/16)** · **`93.8%` exact (15/16)** *(1 case called `compare_to_resume` + `get_job_details`)* |
 | **Citation Validity (non-vacuous: `cited_ids - valid_ids`)** | **`100%` (16/16)** *(0 hallucinated `[#ID]` citations)* |
 | **End-to-End Cross-Session Memory + SQL Exclusion (`Stripe`)** | **`PASS`** (`baseline=10 Stripe hits` → user excludes Stripe → new conversation + SQL search returns **`0` Stripe hits**) |
-| **Messy Resume Structured Extraction (6 noisy resumes)** | **`100%` strict field pass (6/6)** *(exact `graduation_year` incl. `null` + all hand-labeled skills; `1.0` avg attempts)* |
-| **Deterministic CI Suite (`.github/workflows/evals.yml`)** | **`13/13` passing on every push** *(OR-tsquery, `\b` grader, non-vacuous citation check, SQL filter, mocked-LLM Pydantic retry)* |
+| **Messy Resume Structured Extraction (6 noisy resumes)** | **`100%` field pass (6/6)** *(exact `graduation_year` incl. `null` + all hand-labeled skills; `1.0` avg attempts)* |
+| **Deterministic CI Suite (`.github/workflows/evals.yml`)** | **Runs on every push** *(OR-tsquery, `\b` grader, non-vacuous citation check, SQL filter, mocked-LLM Pydantic retry)* |
 
 ### 4. Warm Production Latency Benchmark (`backend/evals/latency_results.json`)
 Measured server-side across **50 warm live requests** (after 3 warmup calls) against deployed **Render Virginia (`us-east`) → Neon Ohio (`us-east-2`)** in default **Weighted Hybrid RRF** mode over 988 active jobs:
@@ -92,15 +115,96 @@ Measured server-side across **50 warm live requests** (after 3 warmup calls) aga
 
 ---
 
+## Known Limitations
+
+* Guest sessions are signed tokens, not accounts; there is no rate limiting.
+* Job text is untrusted: after the agent reads a full posting, preference changes and dismissals are refused for that turn (unit-tested with a mocked model). Short summaries in search results are covered only by a prompt rule, and no live-model injection eval exists yet.
+
+---
+
+## Project Structure
+
+```
+internpulse/
+├── backend/
+│   ├── app/
+│   │   ├── main.py            # FastAPI app and routes
+│   │   ├── auth.py            # HMAC-signed guest sessions
+│   │   ├── config.py · db.py · llm.py · models.py
+│   │   ├── agent/             # tool-calling loop, tools, two-tier memory
+│   │   ├── search/engine.py   # BM25 + vector + weighted RRF + rerank + match reasons
+│   │   ├── ingestion/         # ATS sources and incremental sync
+│   │   └── resume/parser.py   # PDF -> CandidateProfile
+│   ├── evals/                 # retrieval, agent and latency benchmarks (+ JSON results)
+│   ├── tests/test_core.py
+│   ├── Dockerfile · pyproject.toml · uv.lock
+├── frontend/                  # React + TS + Vite UI
+├── .github/workflows/         # evals.yml (CI), sync.yml (6h cron)
+├── docker-compose.yml
+└── render.yaml
+```
+
+## API Reference
+
+Full interactive docs: [`/docs`](https://internpulse-tdqw.onrender.com/docs). User-scoped routes need `Authorization: Bearer <token>` from `POST /api/session`.
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Health check |
+| `GET` | `/api/stats` | Corpus stats (active job count, last sync) |
+| `POST` | `/api/session` | Create a guest session, returns `user_id` + signed `token` |
+| `POST` | `/api/search` | Hybrid search with filters and personalization |
+| `GET` | `/api/jobs/{job_id}` | Full job details |
+| `POST` | `/api/interactions` | Save or dismiss a job |
+| `GET` | `/api/users/{user_id}` | User profile and preferences |
+| `POST` | `/api/users/{user_id}/resume` | Upload a PDF resume |
+| `POST` | `/api/agent/chat` | Chat with the agent (Server-Sent Events stream) |
+| `POST` | `/api/sync` | Trigger a sync (needs `X-Sync-Token`; disabled if `SYNC_TOKEN` is empty) |
+
+---
+
 ## Running Locally
 
+**Prerequisites:** Python 3.11+ with [`uv`](https://docs.astral.sh/uv/), Node 18+, a Postgres database with `pgvector` (a free [Neon](https://neon.tech) project works), and a [Gemini API key](https://aistudio.google.com/apikey).
+
 ```bash
-# Backend
-cd backend && cp .env.example .env
+# 1. Backend
+cd backend && cp .env.example .env      # fill in DATABASE_URL, GEMINI_API_KEY, SESSION_SECRET
 uv sync --extra dev
-uv run pytest tests/ -v
+uv run python -m app.ingestion.sync --max-per-board 35   # first load of jobs
 uv run uvicorn app.main:app --reload --port 8000
 
-# Frontend
-cd frontend && npm install && npm run dev
+# 2. Frontend (new terminal)
+cd frontend && cp .env.example .env     # VITE_API_URL=http://localhost:8000
+npm install && npm run dev               # http://localhost:5173
 ```
+
+Or run the backend with Docker: `docker compose up --build`.
+
+### Environment Variables (`backend/.env`)
+
+| Variable | Required | Purpose |
+| :--- | :---: | :--- |
+| `DATABASE_URL` | ✅ | Postgres connection string (needs `pgvector`) |
+| `GEMINI_API_KEY` | ✅ | Chat, tool calling and embeddings |
+| `SESSION_SECRET` | ✅ in prod | Signs guest tokens. If empty, a random one is used and sessions reset on restart |
+| `COHERE_API_KEY` | – | Enables the rerank search mode |
+| `SYNC_TOKEN` | – | Enables `POST /api/sync` |
+| `CORS_ORIGINS` | – | Comma-separated allowed frontend origins |
+| `GEMINI_CHAT_MODEL` / `GEMINI_EMBED_MODEL` / `EMBEDDING_DIM` | – | Model overrides (defaults in `.env.example`) |
+
+## Testing & Evals
+
+```bash
+cd backend
+uv run pytest tests/ -v                  # unit tests (no network; LLM is mocked)
+uv run python -m evals.eval_retrieval    # retrieval benchmark (needs DB + Gemini key)
+uv run python -m evals.eval_agent        # agent / memory / extraction evals
+uv run python -m evals.bench_latency     # latency benchmark against the deployed API
+```
+
+## Deployment
+
+* **Backend:** Render Blueprint from [`render.yaml`](render.yaml) (Docker, `/health` check, `SESSION_SECRET` auto-generated). Set `DATABASE_URL`, `GEMINI_API_KEY`, `CORS_ORIGINS` and optionally `COHERE_API_KEY` in the Render dashboard.
+* **Frontend:** Vercel with `frontend/` as root and `VITE_API_URL` pointing at the backend.
+* **Sync cron:** add `DATABASE_URL` and `GEMINI_API_KEY` as GitHub Actions secrets so [`sync.yml`](.github/workflows/sync.yml) can refresh jobs every 6 hours.

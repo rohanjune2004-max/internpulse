@@ -27,6 +27,22 @@ from app.models import CandidateProfile, SearchRequest
 from app.search.engine import search_jobs
 
 
+SKILL_ALIASES = {
+    "react.js": "react", "reactjs": "react", "node.js": "node", "nodejs": "node",
+    "postgres": "postgresql", "golang": "go",
+}
+
+
+def normalize_skill(skill: str) -> str:
+    """Exact match after aliasing; 'postgresql / pgvector' counts as both parts."""
+    s = skill.strip().lower()
+    return SKILL_ALIASES.get(s, s)
+
+
+def skill_set(skills: list[str]) -> set[str]:
+    return {normalize_skill(part) for s in skills for part in re.split(r"\s*(?:/|\(|\)|,)\s*", s) if part.strip()}
+
+
 def check_citation_validity(answer: str, valid_job_ids: set[int]) -> tuple[bool, list[int]]:
     """
     Non-vacuous citation validity check:
@@ -39,8 +55,8 @@ def check_citation_validity(answer: str, valid_job_ids: set[int]) -> tuple[bool,
 
 MESSY_RESUMES = [
     {
-        "name": "rohan_backend_ai",
-        "text": "ROHAN SAXENA || +91 9319447666 || B.Tech CSE (Class of 2027) VIT Bhopal\nSKILLS:: Python | FastAPI | PostgreSQL / pgvector | Docker | React | TypeScript\nPROJ: InternPulse - hybrid BM25 + vector search job agent w/ Gemini tool calling",
+        "name": "sample_backend_ai",
+        "text": "SAMPLE CANDIDATE || B.Tech CSE (Class of 2027) VIT Bhopal\nSKILLS:: Python | FastAPI | PostgreSQL / pgvector | Docker | React | TypeScript\nPROJ: InternPulse - hybrid BM25 + vector search job agent w/ Gemini tool calling",
         "expected_grad_year": 2027,
         "must_have_skills": {"python", "fastapi", "postgresql", "docker"},
     },
@@ -237,6 +253,9 @@ async def run_agent_eval() -> dict:
             and target_excl_company.lower() in stored_excluded
             and after_hits == 0
             and conv2_returned_excluded == 0
+            # Without a real search, "0 excluded hits" would pass vacuously
+            and any(tc["name"] == "search_jobs" for tc in conv2["tool_calls"])
+            and len(conv2["jobs"]) > 0
         )
         print(
             f"\n[E2E Memory Exclusion ({target_excl_company})] baseline_hits={baseline_hits} -> "
@@ -256,12 +275,8 @@ async def run_agent_eval() -> dict:
                     system_instruction="Only extract facts present in the text. Return null for graduation_year if not mentioned.",
                     max_retries=2,
                 )
-                extracted_skills = {s.lower() for s in prof.skills}
-                # Check substring-tolerant skill match for variants like "React.js" vs "react" or "Node.js" vs "node"
-                matched_expected = [
-                    req_s for req_s in mr["must_have_skills"]
-                    if any(req_s in es for es in extracted_skills)
-                ]
+                extracted_skills = skill_set(prof.skills)
+                matched_expected = [r for r in mr["must_have_skills"] if r in extracted_skills]
                 skills_ok = len(matched_expected) == len(mr["must_have_skills"])
                 grad_ok = prof.graduation_year == mr["expected_grad_year"]
                 passed = skills_ok and grad_ok

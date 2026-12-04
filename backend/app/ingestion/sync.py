@@ -54,14 +54,17 @@ def build_embedding_text(job: RawJob) -> str:
     )
 
 
-async def fetch_all_boards(max_jobs_per_board: int | None = None) -> tuple[list[RawJob], dict[str, set[str]]]:
+async def fetch_all_boards(
+    max_jobs_per_board: int | None = None,
+) -> tuple[list[RawJob], dict[str, set[str]], set[tuple[str, str]]]:
     """
     Fetch all configured Greenhouse, Lever, and Ashby boards concurrently.
-    Returns (fetched_jobs, succeeded_boards_by_source) so we ONLY tombstone jobs
-    from boards that actually succeeded (protecting against transient network outages).
+    Returns (capped_jobs, succeeded_boards_by_source, all_open_keys). Tombstoning uses
+    all_open_keys (before the per-board cap) and only boards that actually succeeded.
     """
     sem = asyncio.Semaphore(10)
     all_jobs: list[RawJob] = []
+    open_keys: set[tuple[str, str]] = set()
     succeeded_boards: dict[str, set[str]] = defaultdict(set)
 
     async with httpx.AsyncClient(
@@ -74,6 +77,7 @@ async def fetch_all_boards(max_jobs_per_board: int | None = None) -> tuple[list[
                 jobs, ok = await fn(client, slug, company)
                 if ok:
                     succeeded_boards[source].add(slug)
+                    open_keys.update((j.source, j.source_job_id) for j in jobs)
                     if max_jobs_per_board is not None:
                         # Prioritize internships / new_grad / junior roles when capping per board
                         priority = {"internship": 0, "new_grad": 1, "junior": 2, "unknown": 3, "mid_senior": 4}
@@ -92,7 +96,7 @@ async def fetch_all_boards(max_jobs_per_board: int | None = None) -> tuple[list[
 
         await asyncio.gather(*tasks)
 
-    return all_jobs, succeeded_boards
+    return all_jobs, succeeded_boards, open_keys
 
 
 async def run_incremental_sync(
@@ -117,7 +121,7 @@ async def run_incremental_sync(
         await conn.commit()
 
     try:
-        fetched_jobs, succeeded_boards = await fetch_all_boards(max_jobs_per_board=max_jobs_per_board)
+        fetched_jobs, succeeded_boards, open_keys = await fetch_all_boards(max_jobs_per_board=max_jobs_per_board)
         logger.info("Total fetched jobs: %d from %d boards", len(fetched_jobs), sum(len(v) for v in succeeded_boards.values()))
 
         # Load existing index state
@@ -130,15 +134,15 @@ async def run_incremental_sync(
 
         to_upsert: list[tuple[RawJob, bool]] = []  # (job, is_new)
         unchanged_ids: list[int] = []
-        seen_keys: set[tuple[str, str]] = set()
+        reclassified: list[tuple[bool, str, str, int]] = []
 
         for job in fetched_jobs:
             key = (job.source, job.source_job_id)
-            seen_keys.add(key)
             if key in existing:
                 job_id, old_hash, was_active = existing[key]
                 if old_hash == job.content_hash and was_active:
                     unchanged_ids.append(job_id)
+                    reclassified.append((job.is_remote, job.role_level, job.role_level, job.role_level, job_id))
                 else:
                     to_upsert.append((job, False))
             else:
@@ -151,6 +155,18 @@ async def run_incremental_sync(
                     await cur.execute(
                         "UPDATE jobs SET last_seen_at = NOW() WHERE id = ANY(%s)",
                         (unchanged_ids,),
+                    )
+                    # Apply classifier fixes to unchanged rows without discarding LLM-enriched levels:
+                    # explicit seniority always wins, other levels only fill 'unknown', and rows once
+                    # tagged internship because of 'Internal'/'International' are reset.
+                    await cur.executemany(
+                        "UPDATE jobs SET is_remote = %s, "
+                        "role_level = CASE "
+                        "WHEN %s = 'mid_senior' THEN 'mid_senior' "
+                        "WHEN role_level = 'unknown' THEN %s "
+                        "WHEN role_level = 'internship' AND title ~* '\\y(internal|international)' THEN %s "
+                        "ELSE role_level END WHERE id = %s",
+                        reclassified,
                     )
                 await conn.commit()
 
@@ -258,8 +274,23 @@ async def run_incremental_sync(
             if not was_active:
                 continue
             board_slug = source_job_id.split(":", 1)[0]
-            if board_slug in succeeded_boards.get(source, set()) and (source, source_job_id) not in seen_keys:
+            if board_slug in succeeded_boards.get(source, set()) and (source, source_job_id) not in open_keys:
                 to_deactivate_ids.append(job_id)
+
+        # Re-open rows that are still listed but were wrongly closed by the old per-board cap
+        fetched_keys = {(j.source, j.source_job_id) for j in fetched_jobs}
+        to_reopen_ids = [
+            job_id for key, (job_id, _, was_active) in existing.items()
+            if not was_active and key in open_keys and key not in fetched_keys
+        ]
+        if to_reopen_ids:
+            async with get_conn() as conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        "UPDATE jobs SET is_active = TRUE, updated_at = NOW() WHERE id = ANY(%s)",
+                        (to_reopen_ids,),
+                    )
+                await conn.commit()
 
         deactivated = 0
         if to_deactivate_ids:

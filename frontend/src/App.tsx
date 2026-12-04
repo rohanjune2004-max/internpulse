@@ -21,7 +21,7 @@ import {
   AgentStreamEvent,
   fetchStats,
   fetchUserState,
-  getOrCreateGuestUserId,
+  currentUserId,
   JobCard,
   recordInteractionApi,
   searchJobsApi,
@@ -108,14 +108,8 @@ function formatRoleLevel(level: string): string | null {
   }
 }
 
-function getMatchTier(index: number): { label: string; tierClass: string } {
-  if (index < 3) return { label: "Top Match", tierClass: "tier-top" };
-  if (index < 8) return { label: "Strong Match", tierClass: "tier-strong" };
-  return { label: "Good Match", tierClass: "tier-good" };
-}
-
 export default function App() {
-  const [userId] = useState<string>(() => getOrCreateGuestUserId());
+  const [userId] = useState<string>(() => currentUserId());
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [userState, setUserState] = useState<UserState | null>(null);
@@ -589,7 +583,6 @@ export default function App() {
 
             {jobs.map((job, idx) => {
               const roleLabel = formatRoleLevel(job.role_level);
-              const tier = getMatchTier(idx);
               return (
               <article key={job.id} className="job-card">
                 <div className="job-top">
@@ -615,9 +608,9 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className={`score-box ${tier.tierClass}`} title={`Rank #${idx + 1} · ${JSON.stringify(job.score_breakdown)}`}>
+                  <div className="score-box" title={`Rank #${idx + 1} · ${JSON.stringify(job.score_breakdown)}`}>
                     <span className="score-val">#{idx + 1}</span>
-                    <span className="score-lbl">{tier.label}</span>
+                    <span className="score-lbl">rank</span>
                   </div>
                 </div>
 

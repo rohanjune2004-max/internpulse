@@ -185,6 +185,13 @@ async def run_retrieval_eval() -> dict:
                     mode=mode,  # type: ignore[arg-type]
                 )
                 res = await search_jobs(req)
+                for _ in range(3):
+                    if not res.degraded:
+                        break
+                    await asyncio.sleep(30)  # embedding rate limit
+                    res = await search_jobs(req)
+                if res.degraded:
+                    raise RuntimeError(f"Embedding unavailable; refusing to score keyword fallback as {mode}")
                 all_runs[mode].append((res.results, res.latency_ms))
 
         report: dict[str, dict] = {}
