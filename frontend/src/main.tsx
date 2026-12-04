@@ -5,7 +5,7 @@ import { getSession } from "./api";
 import "./styles.css";
 
 const root = ReactDOM.createRoot(document.getElementById("root")!);
-root.render(<p style={{ padding: 24 }}>Starting InternPulse… (the server can take a minute to wake)</p>);
+root.render(<p style={{ padding: 24 }}>Starting InternPulse... (the server can take a minute to wake)</p>);
 
 getSession()
   .then(() =>
