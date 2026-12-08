@@ -44,6 +44,9 @@ GREENHOUSE_BOARDS: list[tuple[str, str]] = [
     ("datadog", "Datadog"),
     ("mongodb", "MongoDB"),
     ("twilio", "Twilio"),
+    ("rubrik", "Rubrik"),
+    ("hackerrank", "HackerRank"),
+    ("groww", "Groww"),
 ]
 
 LEVER_BOARDS: list[tuple[str, str]] = [
@@ -51,6 +54,8 @@ LEVER_BOARDS: list[tuple[str, str]] = [
     ("meesho", "Meesho"),
     ("spotify", "Spotify"),
     ("palantir", "Palantir"),
+    ("fampay", "FamPay"),
+    ("hevodata", "Hevo Data"),
 ]
 
 ASHBY_BOARDS: list[tuple[str, str]] = [
@@ -67,6 +72,7 @@ ASHBY_BOARDS: list[tuple[str, str]] = [
     ("anyscale", "Anyscale"),
     ("pinecone", "Pinecone"),
     ("posthog", "PostHog"),
+    ("composio", "Composio"),
 ]
 
 TECH_ROLE_KEYWORDS = (
