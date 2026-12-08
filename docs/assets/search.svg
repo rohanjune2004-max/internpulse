@@ -123,8 +123,8 @@
 
   <!-- Footer numbers -->
   <g font-size="12" fill="#47546b">
-    <text x="32" y="312">Whole-corpus eval (988 jobs, 20 queries):</text>
-    <text x="290" y="312" font-weight="700" fill="#14264a">Hybrid NDCG@10 0.788</text>
-    <text x="440" y="312">vs vector 0.773 · BM25 0.561 · +Cohere 0.754</text>
+    <text x="32" y="312">Pooled eval (1,050 jobs, 20 queries):</text>
+    <text x="290" y="312" font-weight="700" fill="#14264a">Hybrid NDCG@10 0.862</text>
+    <text x="440" y="312">vs vector 0.849 · BM25 0.600 · +Cohere 0.816</text>
   </g>
 </svg>

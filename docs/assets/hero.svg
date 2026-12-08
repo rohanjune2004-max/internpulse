@@ -50,8 +50,8 @@
   <text x="48" y="210" font-size="15" fill="#b9c3d9">Live ATS feeds → hybrid search → tool-calling agent with memory.</text>
 
   <!-- Stat chips -->
-  <g class="chip"><rect x="48" y="232" width="122" height="34" rx="17" fill="#e8ecf3" stroke="#c5cedc"/><text x="109" y="254" font-size="13.5" font-weight="600" fill="#14264a" text-anchor="middle">34 job boards</text></g>
-  <g class="chip b"><rect x="180" y="232" width="134" height="34" rx="17" fill="#e6eef9" stroke="#bfd2ee"/><text x="247" y="254" font-size="13.5" font-weight="600" fill="#1c4f9c" text-anchor="middle">988+ live roles</text></g>
+  <g class="chip"><rect x="48" y="232" width="122" height="34" rx="17" fill="#e8ecf3" stroke="#c5cedc"/><text x="109" y="254" font-size="13.5" font-weight="600" fill="#14264a" text-anchor="middle">40 job boards</text></g>
+  <g class="chip b"><rect x="180" y="232" width="134" height="34" rx="17" fill="#e6eef9" stroke="#bfd2ee"/><text x="247" y="254" font-size="13.5" font-weight="600" fill="#1c4f9c" text-anchor="middle">1,000+ live roles</text></g>
   <g class="chip c"><rect x="324" y="232" width="150" height="34" rx="17" fill="#fff4cc" stroke="#ffe08a"/><text x="399" y="254" font-size="13.5" font-weight="600" fill="#8a6200" text-anchor="middle">265 ms p50 search</text></g>
 
   <!-- Search box with typing -->
