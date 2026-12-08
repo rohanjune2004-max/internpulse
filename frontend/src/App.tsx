@@ -13,6 +13,7 @@ import {
   uploadResumeApi,
   UserState,
 } from "./api";
+import { withRetry, WakeNotice } from "./wake";
 
 function Logo() {
   return (
@@ -136,7 +137,11 @@ export default function App() {
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [jobs, setJobs] = useState<JobCard[]>([]);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
-  const [searching, setSearching] = useState(false);
+  // Starts true: until the first search answers, an empty list means "loading", not "no matches"
+  const [searching, setSearching] = useState(true);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const latestSearch = useRef(0);
   const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
 
   // Agent chat state
@@ -191,23 +196,38 @@ export default function App() {
     const activeRole = overrides?.roleLevel ?? roleLevel;
     const activeLocation = overrides?.locationFilter ?? locationFilter;
     const activeRemote = overrides?.remoteOnly ?? remoteOnly;
+    const searchNo = ++latestSearch.current;
+    const isLatest = () => searchNo === latestSearch.current;
     setSearching(true);
+    setSearchFailed(false);
     try {
-      const res = await searchJobsApi({
-        query: q,
-        user_id: userId,
-        role_level: activeRole === "all" ? undefined : activeRole,
-        location: activeLocation === "all" ? undefined : activeLocation,
-        remote_only: activeRemote,
-        mode: activeMode,
-        limit: 15,
-      });
+      const res = await withRetry(
+        (signal) =>
+          searchJobsApi(
+            {
+              query: q,
+              user_id: userId,
+              role_level: activeRole === "all" ? undefined : activeRole,
+              location: activeLocation === "all" ? undefined : activeLocation,
+              remote_only: activeRemote,
+              mode: activeMode,
+              limit: 15,
+            },
+            signal
+          ),
+        isLatest
+      );
+      if (!isLatest()) return; // a newer search replaced this one
       setJobs(res.results);
       setLatencyMs(res.latency_ms);
+      setHasLoaded(true);
+      // The header counts may have failed to load while the server was asleep
+      if (!stats) void refreshSidebar();
     } catch (err) {
       console.error(err);
+      if (isLatest()) setSearchFailed(true);
     } finally {
-      setSearching(false);
+      if (isLatest()) setSearching(false);
     }
   };
 
@@ -415,6 +435,13 @@ export default function App() {
         </button>
       </nav>
 
+      {/* On phones the job list may be hidden behind the Assistant tab */}
+      {searching && !hasLoaded && mobileTab === "agent" && (
+        <div className="wake-strip">
+          <WakeNotice compact />
+        </div>
+      )}
+
       {/* Main Split Workspace */}
       <main className={`workspace mobile-show-${mobileTab}`}>
         {/* Left: AI Agent Panel */}
@@ -581,13 +608,22 @@ export default function App() {
           </form>
 
           <div className="job-list">
-            {searching && jobs.length === 0 && (
-              <div className="empty-state">
-                Loading jobs. The first load can take about 20 seconds.
+            {searching && jobs.length === 0 && <WakeNotice />}
+
+            {searchFailed && !searching && (
+              <div className="empty-state" role="alert">
+                <p>
+                  {jobs.length > 0
+                    ? "We couldn't refresh, so these are your earlier results."
+                    : "We couldn't load jobs right now."}
+                </p>
+                <button type="button" className="btn btn-primary" onClick={() => runSearch()}>
+                  Try again
+                </button>
               </div>
             )}
 
-            {jobs.length === 0 && !searching && (
+            {jobs.length === 0 && !searching && !searchFailed && (
               <div className="empty-state">
                 No jobs match these filters. Try another level or search.
               </div>
