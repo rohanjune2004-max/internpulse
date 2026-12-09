@@ -1,3 +1,5 @@
+import { HttpError } from "./wake";
+
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 export interface JobCard {
@@ -76,13 +78,13 @@ const ID_KEY = "internpulse_user_id";
 const TOKEN_KEY = "internpulse_token";
 let session: { user_id: string; token: string } | null = null;
 
-export async function getSession(): Promise<{ user_id: string; token: string }> {
+export async function getSession(signal?: AbortSignal): Promise<{ user_id: string; token: string }> {
   if (session) return session;
   const user_id = localStorage.getItem(ID_KEY);
   const token = localStorage.getItem(TOKEN_KEY);
   if (user_id && token) return (session = { user_id, token });
-  const res = await fetch(`${API_BASE}/api/session`, { method: "POST" });
-  if (!res.ok) throw new Error("Failed to start session");
+  const res = await fetch(`${API_BASE}/api/session`, { method: "POST", signal });
+  if (!res.ok) throw new HttpError(res.status, "Failed to start session");
   session = (await res.json()) as { user_id: string; token: string };
   localStorage.setItem(ID_KEY, session.user_id);
   localStorage.setItem(TOKEN_KEY, session.token);
@@ -128,13 +130,14 @@ export async function searchJobsApi(params: {
   remote_only?: boolean;
   mode: "hybrid_rerank" | "hybrid" | "vector" | "bm25";
   limit?: number;
-}): Promise<SearchResponse> {
+}, signal?: AbortSignal): Promise<SearchResponse> {
   const res = await authFetch(`${API_BASE}/api/search`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
+    signal,
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) throw new HttpError(res.status, await res.text());
   return res.json();
 }
 

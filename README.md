@@ -19,7 +19,7 @@
   <img src="https://img.shields.io/badge/Gemini-tool_calling-8E75B2?logo=googlegemini&amp;logoColor=white" alt="Gemini"/>
 </p>
 
-An end-to-end **AI career discovery & personalized job-matching agent** built for students and early-career engineers. InternPulse continuously ingests live tech and internship postings from **34 verified Greenhouse, Lever, and Ashby boards** (**980+ active jobs**), serves **two-stage hybrid semantic search + personalization + grounded match reasons** over PostgreSQL (`pgvector`), and powers a **stateful native tool-calling agent** with persistent two-tier memory and automated evaluations.
+An end-to-end **AI career discovery & personalized job-matching agent** built for students and early-career engineers. InternPulse continuously ingests live tech and internship postings from **40 verified Greenhouse, Lever, and Ashby boards** (**1,000+ active jobs**), serves **two-stage hybrid semantic search + personalization + grounded match reasons** over PostgreSQL (`pgvector`), and powers a **stateful native tool-calling agent** with persistent two-tier memory and automated evaluations.
 
 <p align="center">
   <a href="#the-interface">Interface</a> ·
@@ -51,7 +51,7 @@ One rule drives the colours: **navy for structure, light yellow for what matters
 
 ## Features
 
-* **Live job feed:** about 980 active tech jobs, including internships and early-career roles, from 34 company boards on Greenhouse, Lever and Ashby, refreshed every 6 hours.
+* **Live job feed:** 1,000+ active tech jobs, including internships and early-career roles, from 40 company boards on Greenhouse, Lever and Ashby, refreshed every 6 hours.
 * **Hybrid search:** keyword (BM25) and semantic (vector) search run together and are merged, with optional Cohere reranking. Filter by location or remote-only.
 * **AI agent chat:** ask in plain English ("remote backend internships, not Stripe"). The agent searches, opens postings, compares them to your resume, and remembers your preferences across conversations.
 * **Resume fit check:** upload a PDF resume. It is parsed into a structured profile, every card shows a grounded "Why it matches" line, and **Check my fit** asks the assistant for a skills-gap read on that role.
@@ -80,7 +80,7 @@ One rule drives the colours: **navy for structure, light yellow for what matters
 
 | Step | What happens | Where in the code |
 | :---: | :--- | :--- |
-| **1** | A cron job pulls postings from 34 Greenhouse, Lever and Ashby boards | `ingestion/sources.py`, [`sync.yml`](.github/workflows/sync.yml) |
+| **1** | A cron job pulls postings from 40 Greenhouse, Lever and Ashby boards | `ingestion/sources.py`, [`sync.yml`](.github/workflows/sync.yml) |
 | **2** | Each posting is hashed. Only new or edited ones are embedded with Gemini; closed ones are soft-deleted | `ingestion/sync.py` |
 | **3** | Jobs and their 768-d vectors land in Postgres with an HNSW index | `db.py` |
 | **4** | You type or chat. Keyword and vector search run in parallel and are fused | `search/engine.py` |
@@ -164,7 +164,7 @@ flowchart LR
 
 ## Key Engineering Highlights
 
-* **Constantly Changing Index (Incremental Sync + Tombstoning):** Pulls live postings from 34 verified public ATS APIs (Razorpay, CRED, Meesho, Stripe, Figma, Vercel, Anthropic, Databricks, Notion, Linear, Ramp, Perplexity, Supabase, etc.). Uses **SHA-256 `content_hash` diffing** to skip unchanged postings (0 embedding API calls), re-embed edits, and **soft-delete (`is_active = FALSE`)** closed roles *only* for boards whose fetch succeeded. Automated every 6 hours via GitHub Actions ([sync.yml](.github/workflows/sync.yml)).
+* **Constantly Changing Index (Incremental Sync + Tombstoning):** Pulls live postings from 40 verified public ATS APIs (Razorpay, CRED, Meesho, Stripe, Figma, Vercel, Anthropic, Databricks, Notion, Linear, Ramp, Perplexity, Supabase, etc.). Uses **SHA-256 `content_hash` diffing** to skip unchanged postings (0 embedding API calls), re-embed edits, and **soft-delete (`is_active = FALSE`)** closed roles *only* for boards whose fetch succeeded. Automated every 6 hours via GitHub Actions ([sync.yml](.github/workflows/sync.yml)).
 * **Single-Store Hybrid Search, SQL Exclusions & Grounded Match Reasons (`PostgreSQL` + `pgvector`):**
   * Runs **OR-style Postgres full-text search** (`to_tsquery` with `|` ranked by `ts_rank_cd`) and **768-dim `pgvector` HNSW cosine search** concurrently via `asyncio.gather`, fusing candidates with **Weighted RRF (`0.35 BM25 + 0.65 Vector`)**.
   * Enforces user preferences (**excluded companies**, **dismissed job IDs**, strict location/remote filters) deterministically in SQL `WHERE` clauses—never relying solely on LLM prompts.
@@ -176,27 +176,26 @@ flowchart LR
 
 ## Evaluation Results
 
-> **Note:** these figures were recorded before later changes to role classification and the eval checks (and the skill check then used substring matching). Re-run the evals before relying on them. Retrieval labels are keyword heuristics, and the RRF weights were not validated on a held-out query set. Citation validity only checks that cited job IDs exist.
+> **Note:** retrieval and latency were re-measured on 9 December 2026 against the deployed API (1,050 active jobs, before the India boards were added). The agent evals and the failure analysis are older. Retrieval labels are keyword heuristics, and the RRF weights were not validated on a held-out query set.
 
-### 1. Whole-Corpus Retrieval Benchmark (`backend/evals/eval_retrieval.py`)
+### 1. Retrieval Benchmark (`backend/evals/eval_retrieval_api.py`)
 
-Evaluated across **20 engineering & early-career queries** against the **entire live corpus of 988 active jobs** using **deterministic word-boundary (`\b...\b`) heuristic relevance labels (0–3)**. Ideal DCG@10 and `Recall@10` are computed over **all 988 active jobs** (not pooled from only the 4 systems), and `StrongHit@10` / `MRR@10` require **grade 3** to prevent metric saturation.
+**20 engineering and early-career queries**, graded 0-3 by word-boundary keyword rules. `StrongHit@10` and `MRR@10` count only grade 3. `Recall@10` and `NDCG@10` are **pooled** over the results of the four modes, not computed over the whole corpus.
 
-| Search Mode | StrongHit@10 (g3) | Recall@10 (g3) | MRR@10 (g3) | Whole-Corpus NDCG@10 |
+| Search Mode | StrongHit@10 | Recall@10 (pooled) | MRR@10 | NDCG@10 (pooled) |
 | :--- | :---: | :---: | :---: | :---: |
-| **Fair OR-BM25** (`to_tsquery` + `ts_rank_cd`) | `0.895` | `0.368` | `0.512` | `0.561` |
-| **Vector Only** (`pgvector` HNSW) | `1.000` | `0.550` | `0.867` | `0.773` |
-| **Weighted Hybrid RRF (`0.35 BM25 + 0.65 Vector`)** | **`1.000`** | **`0.583`** | **`0.895`** | **`0.788`** |
-| **Weighted Hybrid + Cohere Rerank v3.5** | `0.947` | `0.544` | `0.798` | `0.754` |
+| **OR-BM25** | `0.789` | `0.461` | `0.469` | `0.600` |
+| **Vector Only** | `1.000` | `0.777` | `0.858` | `0.849` |
+| **Weighted Hybrid RRF (`0.35 BM25 + 0.65 Vector`)** | `1.000` | `0.789` | `0.851` | `0.862` |
+| **Weighted Hybrid + Cohere Rerank v3.5** | `0.947` | `0.689` | `0.785` | `0.816` |
 
-**Measured v1 → v2 → v3 Iterations:**
-1. **Eliminated AND-BM25 Strawman & Equal-RRF Drag:** Replacing `websearch_to_tsquery` (strict AND) with OR-style `to_tsquery` raised BM25 fairness (`NDCG@10: 0.466 → 0.561`), and tuning **Weighted RRF (`0.35 / 0.65`)** lifted Hybrid above **both** BM25 (**+58% Recall@10**, **+75% MRR@10**, **+40% NDCG@10**) and pure Vector on Recall@10, MRR@10 and NDCG@10 (StrongHit@10 ties at 1.000; the margin is small on 20 queries) (`Recall@10: 0.550 → 0.583`, `MRR@10: 0.867 → 0.895`, `NDCG@10: 0.773 → 0.788`).
-2. **Eval-Driven Default Selection:** Because Weighted Hybrid RRF outperformed Cohere Rerank v3.5 on whole-corpus `Recall@10` (`0.583` vs `0.544`) and `NDCG@10` (`0.788` vs `0.754`) while cutting latency dramatically, we set **Weighted Hybrid RRF** as the default production search mode (keeping Cohere Rerank selectable in the UI).
-3. **Production Latency (Warm Render US-East → Neon US-East):** Co-located warm search latency is measured separately over 50 live requests in `backend/evals/latency_results.json` (see Warm Latency section below).
+**What this shows**
+1. **Hybrid and vector-only are close.** Hybrid is slightly ahead on pooled Recall and NDCG, vector-only slightly ahead on MRR. With 20 queries, neither gap is meaningful.
+2. **The reranker did not help.** Compared with hybrid, it lowered NDCG on 12 queries, raised it on 6 and left 2 unchanged, so **Weighted Hybrid RRF** stays the default (reranking remains selectable in the UI).
 
 ### 2. Retrieval Failure Analysis (Worst Queries Inspected)
 
-Inspecting the lowest-scoring queries in `backend/evals/retrieval_results.json` surfaced real signal about both ranking and heuristic evaluation limits:
+From the earlier whole-corpus run (4 December, 988 jobs). Inspecting the lowest-scoring queries in `backend/evals/retrieval_results.json` surfaced real signal about both ranking and heuristic evaluation limits:
 * **`"database storage engine postgres internals"` (`NDCG@10 = 0.565` under heuristic grader):** Hybrid + Rerank ranked **`Supabase — OrioleDB Developer (#894)`** at #1 and **`Databricks — SWE, Database Engine Internals (#373)`** at #3. OrioleDB *is* a PostgreSQL storage engine, yet our word-boundary rubric capped it at grade `2` because the title didn't literally contain `"postgres"`, while giving grade `3` to `"Database Support Engineer"`. **Takeaway:** Exposes the exact ceiling of regex rubrics and motivates graduating to human-verified / LLM-judge qrels.
 * **`"search ranking recommendation systems ml"` (`NDCG@10 = 0.496`):** BM25 surfaced `Scale AI — Frontier Agents Engineer` (grade 0) due to generic mentions of `"systems"` and `"search"`. Hybrid + Rerank promoted `Perplexity — ML Engineer, Search (#798, grade 3)` to #2, while `Discord — Staff SWE, ML (Consumer Revenue)` ranked #1 due to ad-ranking overlap in its JD.
 * **`"python backend software engineer internship"` (`NDCG@10 = 0.429`):** Retrieval returned true SWE internships (`MongoDB — SWE Intern`, `Palantir — SWE Intern - Infrastructure`), whereas the keyword rubric gave grade `3` to `Analytics Engineer Intern` and `Data Engineer Intern` because their short summaries explicitly listed `Python + SQL`.
@@ -213,14 +212,14 @@ Each scenario runs with an **isolated fresh `user_id`** (zero cross-test leakage
 | **Messy Resume Structured Extraction (6 noisy resumes)** | **`100%` field pass (6/6)** *(exact `graduation_year` incl. `null` + all hand-labeled skills; `1.0` avg attempts)* |
 | **Deterministic CI Suite (`.github/workflows/evals.yml`)** | **Runs on every push** *(OR-tsquery, `\b` grader, non-vacuous citation check, SQL filter, mocked-LLM Pydantic retry)* |
 
-### 4. Warm Production Latency Benchmark (`backend/evals/latency_results.json`)
-Measured server-side across **50 warm live requests** (after 3 warmup calls) against deployed **Render Virginia (`us-east`) → Neon Ohio (`us-east-2`)** in default **Weighted Hybrid RRF** mode over 988 active jobs:
+### 4. Warm Production Latency Benchmark (`backend/evals/bench_latency.py`)
+Measured server-side across **50 warm live requests** (after 3 warmup calls) against deployed **Render Virginia (`us-east`) → Neon Ohio (`us-east-2`)** in default **Weighted Hybrid RRF** mode over 1,050 active jobs (9 December 2026):
 
 | Metric | Warm Production Latency |
 | :--- | :---: |
-| **p50 (median)** | **`265.4 ms`** |
-| **p95** | **`292.4 ms`** |
-| **Mean (min – max)** | `263.9 ms` (`228.5 – 305.2 ms`) |
+| **p50 (median)** | **`266.5 ms`** |
+| **p95** | **`293.8 ms`** |
+| **Mean (min – max)** | `266.7 ms` (`229.3 – 315.1 ms`) |
 
 ---
 
@@ -316,7 +315,8 @@ Or run the backend with Docker: `docker compose up --build`.
 ```bash
 cd backend
 uv run pytest tests/ -v                  # unit tests (no network; LLM is mocked)
-uv run python -m evals.eval_retrieval    # retrieval benchmark (needs DB + Gemini key)
+uv run python -m evals.eval_retrieval    # whole-corpus retrieval benchmark (needs DB + Gemini key)
+uv run python -m evals.eval_retrieval_api # pooled comparison through the deployed API (no keys)
 uv run python -m evals.eval_agent        # agent / memory / extraction evals
 uv run python -m evals.bench_latency     # latency benchmark against the deployed API
 ```
